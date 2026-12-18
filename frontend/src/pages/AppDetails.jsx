@@ -5,6 +5,7 @@ import { RotateCw, Square, Play, Cpu, RefreshCw, Timer, Info, Copy, Search, Down
 import { Link, useParams, useNavigate } from "react-router-dom"
 import { useState, useEffect } from "react"
 import { startApp, stopApp, restartApp } from "../api/pm2"
+import { DetailSkeleton } from "../components/PageSkeleton"
 
 function AppDetails() {
     const navigate = useNavigate()
@@ -39,14 +40,13 @@ function AppDetails() {
                 nodeVersion: appData.pm2_env.node_version,
                 execMode: appData.pm2_env.exec_mode,
                 cwd: appData.pm2_env.pm_cwd,
-                cpu: Number(appData.monit.cpu ?? 0),
-                memoryMB: (
-                    appData.monit.memory /
-                    1024 /
-                    1024
-                ).toFixed(2),
+                cpu: appData.pm2_env.status === "online" ? Number(appData.monit?.cpu ?? 0) : 0,
+                memoryMB: appData.pm2_env.status === "online"
+                    ? ((appData.monit?.memory ?? 0) / 1024 / 1024).toFixed(2)
+                    : "0.00",
                 restarts: appData.pm2_env.restart_time,
-                uptime: appData.pm2_env.pm_uptime
+                uptime: appData.pm2_env.pm_uptime,
+                durationSince: appData.monitoring?.durationSince
             })
 
             setLogs([
@@ -72,9 +72,7 @@ function AppDetails() {
     // Loading State
     if (!app) {
         return (
-            <div className="min-h-screen flex items-center justify-center">
-                <p className="text-slate-600 text-lg">Loading app...</p>
-            </div>
+            <DetailSkeleton />
         )
     }
 
@@ -148,9 +146,9 @@ function AppDetails() {
                             {/* Row wrapper to keep the title and online tag side-by-side */}
                             <div className="flex flex-wrap items-center gap-3">
                                 <h2 className="text-2xl font-semibold">{app.name}</h2>
-                                <span className="px-1.5 py-0.5 bg-green-50 text-green-700 text-xs font-medium rounded-full border border-green-200 flex items-center gap-1.5">
-                                    <span className="w-1.5 h-1.5 bg-green-600 rounded-full animate-pulse"></span>
-                                    Online
+                                <span className={`px-1.5 py-0.5 text-xs font-medium rounded-full border flex items-center gap-1.5 ${isRunning ? "bg-green-50 text-green-700 border-green-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    <span className={`w-1.5 h-1.5 rounded-full ${isRunning ? "bg-green-600 animate-pulse" : "bg-red-600"}`}></span>
+                                    {isRunning ? "Online" : "Offline"}
                                 </span>
                             </div>
 
@@ -191,7 +189,7 @@ function AppDetails() {
                                         setSelectedAction("start")
                                         setConfirmModalOpen(true)
                                     }}
-                                    className="flex items-center gap-2 px-4 py-2 bg-sky-800 border border-sky-700 rounded-xs text-sm text-white font-normal hover:border-sky-600 hover:bg-sky-700 transition-all active:scale-95 cursor-pointer"
+                                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-sky-800 border border-gray-300 rounded-xs text-white text-sm font-medium hover:bg-sky-900 hover:border-sky-800 transition-all active:scale-95 cursor-pointer"
                                 >
                                     <Play size={14} />
                                     Start
@@ -208,15 +206,10 @@ function AppDetails() {
                             <div>
                                 <div className="flex justify-between items-start mb-2">
                                     <p className="text-gray-600 text-sm font-medium uppercase">CPU Usage</p>
-                                    <div className="w-12 h-6 flex items-end justify-between px-0.5 bg-sky-50">
-                                        <div className="w-1 bg-sky-200 h-2 rounded-t-xs"></div>
-                                        <div className="w-1 bg-sky-200 h-4 rounded-t-xs"></div>
-                                        <div className="w-1 bg-sky-200 h-3 rounded-t-xs"></div>
-                                        <div className="w-1 bg-sky-500 h-5 rounded-t-xs"></div>
-                                    </div>
+                                    <Cpu className="text-sky-700" />
                                 </div>
                                 <p className="text-black text-3xl font-bold">
-                                    {app.cpu > 0 ? app.cpu.toFixed(1) : "< 0.1"}
+                                    {app.cpu > 0 ? app.cpu.toFixed(1) : isRunning ? "< 0.1" : "0.0"}
                                     <span className="text-lg font-medium ml-0.5">%</span>
                                 </p>
                             </div>
@@ -252,11 +245,11 @@ function AppDetails() {
                         <div className="bg-white border border-gray-300 px-3 py-6 rounded-xs transition-colors flex flex-col justify-between">
                             <div>
                                 <div className="flex justify-between items-start mb-2">
-                                    <p className="text-gray-600 text-sm font-medium uppercase">Uptime</p>
-                                    <Timer className="text-green-500" />
+                                    <p className="text-gray-600 text-sm font-medium uppercase">{isRunning ? "Uptime" : "Downtime"}</p>
+                                    <Timer className={isRunning ? "text-green-500" : "text-red-500"} />
                                 </div>
                                 <p className="text-black text-3xl font-bold">
-                                    {formatUptime(app.uptime)}
+                                    {formatUptime(isRunning ? app.uptime : app.durationSince)}
                                 </p>
                             </div>
                         </div>
@@ -292,7 +285,7 @@ function AppDetails() {
                                 <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between py-1 border-b border-slate-50">
                                     <span className="text-sm text-gray-600">Status</span>
 
-                                    <span className="inline-flex items-center gap-1 text-green-700 font-medium">
+                                    <span className={`inline-flex items-center gap-1 font-medium ${isRunning ? "text-green-700" : "text-red-700"}`}>
                                         {app.status}
                                     </span>
                                 </div>
@@ -443,8 +436,8 @@ function AppDetails() {
                             <div className="border-t border-slate-200 bg-slate-50 px-4 sm:px-6 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
 
                                 <div className="flex items-center gap-2 text-sm text-slate-600">
-                                    <div className="h-2 w-2 rounded-full bg-green-500"></div>
-                                    Tail Mode Active
+                                    <div className={`h-2 w-2 rounded-full ${isRunning ? "bg-green-500" : "bg-slate-400"}`}></div>
+                                    {isRunning ? "Tail Mode Active" : "Tail Mode Inactive"}
                                 </div>
 
                                 <span className="text-sm text-slate-500">

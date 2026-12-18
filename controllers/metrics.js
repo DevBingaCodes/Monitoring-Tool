@@ -1,5 +1,6 @@
 const si = require("systeminformation")
 const pm2 = require("pm2")
+const { getRuntime } = require("../services/pm2-runtime")
 
 // Fetch VPS Metrics
 const getVPSMetrics = async (req, res) => {
@@ -116,46 +117,27 @@ const getPM2AppsMetrics = async (req, res) => {
                     });
                 }
 
-                const apps = processes.map((app) => ({
-                    id: app.pm_id,
+                const apps = processes.map((app) => {
+                    const status = app.pm2_env?.status || "unknown"
+                    const isOnline = status === "online"
+                    const runtime = getRuntime(app.pm_id, status, app.pm2_env?.pm_uptime)
 
-                    name: app.name,
-
-                    status: app.pm2_env?.status,
-
-                    uptimeMinutes:
-                        app.pm2_env?.pm_uptime
-                            ? Math.floor(
-                                (Date.now() -
-                                    app.pm2_env.pm_uptime) /
-                                1000 /
-                                60
-                            )
+                    return {
+                        id: app.pm_id,
+                        name: app.name,
+                        status,
+                        ...runtime,
+                        uptimeMinutes: isOnline ? runtime.durationMinutes : 0,
+                        downtimeMinutes: isOnline ? 0 : runtime.durationMinutes,
+                        restarts: app.pm2_env?.restart_time || 0,
+                        cpuPercent: isOnline ? Number((app.monit?.cpu || 0).toFixed(2)) : 0,
+                        memoryMB: isOnline
+                            ? Number(((app.monit?.memory || 0) / 1024 / 1024).toFixed(2))
                             : 0,
-
-                    restarts:
-                        app.pm2_env?.restart_time || 0,
-
-                    cpuPercent:
-                        Number(
-                            (app.monit?.cpu || 0).toFixed(2)
-                        ),
-
-                    memoryMB:
-                        Number(
-                            (
-                                (app.monit?.memory || 0) /
-                                1024 /
-                                1024
-                            ).toFixed(2)
-                        ),
-
-                    nodeVersion:
-                        app.pm2_env?.node_version || null,
-
-                    script:
-                        app.pm2_env?.pm_exec_path || null
-                }));
+                        nodeVersion: app.pm2_env?.node_version || null,
+                        script: app.pm2_env?.pm_exec_path || null
+                    }
+                })
 
                 const summary = {
                     totalApps: apps.length,

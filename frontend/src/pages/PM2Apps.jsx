@@ -4,6 +4,7 @@ import { endpoint } from "../api"
 import { CheckCircle, CircleCheck, CircleX, Cpu, EllipsisVertical, Filter, Minus, Plus, RotateCw, TrendingUp, TriangleAlert, Grip, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom"
+import { PageSkeleton } from "../components/PageSkeleton"
 
 function Apps() {
     const [apps, setApps] = useState([])
@@ -49,6 +50,7 @@ function Apps() {
 
     //Math Helper
     const totalMemory = apps
+        .filter(app => app.status === "online")
         .reduce((sum, app) => sum + app.memoryMB, 0)
         .toFixed(2)
 
@@ -76,13 +78,7 @@ function Apps() {
     }, [])
 
     //Loading State
-    if (loading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center">
-                Loading...
-            </div>
-        )
-    }
+    if (loading) return <PageSkeleton title="Loading Node applications" />
 
     //Error Return
     if (error) {
@@ -192,7 +188,7 @@ function Apps() {
                                         <th className="px-3 py-2 font-semibold uppercase tracking-wider">CPU (%)</th>
                                         <th className="px-3 py-2 font-semibold uppercase tracking-wider">Memory</th>
                                         <th className="px-3 py-2 font-semibold uppercase tracking-wider">Restarts</th>
-                                        <th className="px-3 py-2 font-semibold uppercase tracking-wider">Uptime</th>
+                                        <th className="px-3 py-2 font-semibold uppercase tracking-wider">Uptime / Downtime</th>
                                         <th className="px-3 py-2 font-semibold uppercase tracking-wider text-right">Actions</th>
                                     </tr>
                                 </thead>
@@ -247,7 +243,7 @@ function Apps() {
                                             </td>
 
                                             <td className="px-4 py-3">
-                                                {formatUptime(app.uptimeMinutes)}
+                                                {formatUptime(app.durationMinutes)}
                                             </td>
 
                                             <td className="px-3 py-1.5 md:px-4 md:py-2 text-right">

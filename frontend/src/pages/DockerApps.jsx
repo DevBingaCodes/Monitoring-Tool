@@ -5,6 +5,7 @@ import { useState, useEffect } from "react"
 import { endpoint } from "../api"
 import { restartContainer, stopContainer, startContainer } from "../api/docker"
 import axios from "axios"
+import { PageSkeleton } from "../components/PageSkeleton"
 
 function DockerApps() {
     const [containers, setContainers] = useState([])
@@ -189,6 +190,8 @@ function DockerApps() {
     useEffect(() => {
         setCurrentPage(1)
     }, [searchTerm, filter])
+
+    if (loading) return <PageSkeleton title="Loading Docker containers" />
 
     //Paginations
     //Next

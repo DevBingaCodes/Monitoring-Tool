@@ -69,23 +69,25 @@ const containerStats = async (req, res) => {
 
         const isRunning = info.State.Running
 
-        // UPTIME
-
-        let uptime = null
-
-        if (info.State.StartedAt) {
-            const startedAt = new Date(info.State.StartedAt)
-
-            const uptimeSeconds = Math.floor(
-                (Date.now() - startedAt.getTime()) / 1000
-            )
-
-            const days = Math.floor(uptimeSeconds / 86400)
-            const hours = Math.floor((uptimeSeconds % 86400) / 3600)
-            const minutes = Math.floor((uptimeSeconds % 3600) / 60)
-
-            uptime = `${days}d ${hours}h ${minutes}m`
+        const formatDuration = seconds => {
+            if (seconds === null) return null
+            const days = Math.floor(seconds / 86400)
+            const hours = Math.floor((seconds % 86400) / 3600)
+            const minutes = Math.floor((seconds % 3600) / 60)
+            return `${days}d ${hours}h ${minutes}m`
         }
+        const parseTimestamp = value => {
+            const timestamp = Date.parse(value || "")
+            return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : null
+        }
+        const durationStart = isRunning
+            ? parseTimestamp(info.State.StartedAt)
+            : parseTimestamp(info.State.FinishedAt) || parseTimestamp(info.Created)
+        const durationSeconds = durationStart === null
+            ? null
+            : Math.max(0, Math.floor((Date.now() - durationStart) / 1000))
+        const uptime = isRunning ? formatDuration(durationSeconds) : null
+        const downtime = isRunning ? null : formatDuration(durationSeconds)
 
         // NETWORK DETAILS
       
@@ -147,17 +149,15 @@ const containerStats = async (req, res) => {
                 cpuDelta > 0 &&
                 systemDelta > 0
             ) {
-                cpuPercent =
-                    (
-                        (cpuDelta / systemDelta) *
-                        (stats.cpu_stats?.online_cpus || 1) *
-                        100
-                    ).toFixed(2)
+                const cpuCount = stats.cpu_stats?.online_cpus ||
+                    stats.cpu_stats?.cpu_usage?.percpu_usage?.length || 1
+                cpuPercent = Number(((cpuDelta / systemDelta) * cpuCount * 100).toFixed(2))
             }
 
-            // Memory
-            const memoryUsage =
-                stats.memory_stats?.usage || 0
+            // Exclude reclaimable cache to report the Docker working set.
+            const memoryStats = stats.memory_stats?.stats || {}
+            const reclaimableCache = memoryStats.total_inactive_file ?? memoryStats.inactive_file ?? 0
+            const memoryUsage = Math.max(0, (stats.memory_stats?.usage || 0) - reclaimableCache)
 
             const memoryLimit =
                 stats.memory_stats?.limit || 0
@@ -183,19 +183,19 @@ const containerStats = async (req, res) => {
                 cpuPercent,
 
                 memory: {
-                    usageMB: (
+                    usageMB: Number((
                         memoryUsage /
                         1024 /
                         1024
-                    ).toFixed(2),
+                    ).toFixed(2)),
 
-                    limitMB: (
+                    limitMB: Number((
                         memoryLimit /
                         1024 /
                         1024
-                    ).toFixed(2),
+                    ).toFixed(2)),
 
-                    percentage: memoryPercentage
+                    percentage: Number(memoryPercentage)
                 },
 
                 networkIO: {
@@ -220,6 +220,7 @@ const containerStats = async (req, res) => {
                 finishedAt: info.State.FinishedAt,
 
                 uptime,
+                downtime,
                 restartCount: info.RestartCount,
 
                 env,

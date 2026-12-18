@@ -1,5 +1,6 @@
 const pm2 = require("pm2")
 const fs = require("fs").promises
+const { getRuntime } = require("../services/pm2-runtime")
 
 // Helper
 const connectPm2 = () =>
@@ -39,6 +40,11 @@ const appDetails = async (req, res) => {
             }
 
             const app = processDescription[0]
+            const runtime = getRuntime(app.pm_id, app.pm2_env?.status || "unknown", app.pm2_env?.pm_uptime)
+            app.monitoring = runtime
+            if (app.pm2_env?.status !== "online") {
+                app.monit = { cpu: 0, memory: 0 }
+            }
             const logs = { stdout: [], stderr: [] }
 
             try {

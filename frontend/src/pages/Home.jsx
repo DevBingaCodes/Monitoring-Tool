@@ -4,6 +4,7 @@ import { endpoint } from "../api"
 import { useEffect, useState } from "react"
 import { Calendar, ChartLine, Cpu, Database, RotateCw, Server } from "lucide-react"
 import { Link } from "react-router-dom"
+import { PageSkeleton } from "../components/PageSkeleton"
 
 function Home() {
     const [vpsMetrics, setVpsMetrics] = useState(null)
@@ -61,13 +62,7 @@ function Home() {
     }, [])
 
     //Loading State
-    if (loading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center">
-                Loading...
-            </div>
-        )
-    }
+    if (loading) return <PageSkeleton title="Loading dashboard" />
 
     //Error Return
     if (error) {
@@ -201,14 +196,8 @@ function Home() {
                                 </h3>
                             </div>
 
-                            <div className="h-12 w-full flex items-end gap-1">
-                                <div className="flex-1 bg-sky-300/10 h-1/2 rounded-t-sm animate-pulse"></div>
-                                <div className="flex-1 bg-sky-300/10 h-2/3 rounded-t-sm"></div>
-                                <div className="flex-1 bg-sky-300/20 h-1/2 rounded-t-sm"></div>
-                                <div className="flex-1 bg-sky-300/20 h-3/4 rounded-t-sm"></div>
-                                <div className="flex-1 bg-sky-500/40 h-2/3 rounded-t-sm"></div>
-                                <div className="flex-1 bg-sky-600/60 h-4/5 rounded-t-sm"></div>
-                                <div className="flex-1 bg-sky-800 h-full rounded-t-sm animate-pulse"></div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-sky-100">
+                                <div className="h-full rounded-full bg-sky-700 transition-all" style={{ width: `${Math.min(100, Math.max(0, vpsMetrics?.cpu?.usagePercent || 0))}%` }} />
                             </div>
                         </div>
 
@@ -231,14 +220,8 @@ function Home() {
                                 </h3>
                             </div>
 
-                            <div className="h-12 w-full flex items-end gap-1">
-                                <div className="flex-1 bg-amber-300/10 h-1/2 rounded-t-sm"></div>
-                                <div className="flex-1 bg-amber-300/10 h-2/3 rounded-t-sm"></div>
-                                <div className="flex-1 bg-amber-300/20 h-1/2 rounded-t-sm"></div>
-                                <div className="flex-1 bg-amber-300/20 h-3/4 rounded-t-sm"></div>
-                                <div className="flex-1 bg-amber-500/40 h-2/3 rounded-t-sm animate-pulse"></div>
-                                <div className="flex-1 bg-amber-600/60 h-4/5 rounded-t-sm"></div>
-                                <div className="flex-1 bg-amber-800 h-full rounded-t-sm"></div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-amber-100">
+                                <div className="h-full rounded-full bg-amber-600 transition-all" style={{ width: `${Math.min(100, Math.max(0, vpsMetrics?.memory?.usagePercent || 0))}%` }} />
                             </div>
                         </div>
 
@@ -261,14 +244,8 @@ function Home() {
                                 </h3>
                             </div>
 
-                            <div className="h-12 w-full flex items-end gap-1">
-                                <div className="flex-1 bg-slate-300/10 h-1/2 rounded-t-sm"></div>
-                                <div className="flex-1 bg-slate-300/10 h-2/3 rounded-t-sm"></div>
-                                <div className="flex-1 bg-slate-300/20 h-1/2 rounded-t-sm"></div>
-                                <div className="flex-1 bg-slate-300/20 h-3/4 rounded-t-sm"></div>
-                                <div className="flex-1 bg-slate-500/40 h-2/3 rounded-t-sm"></div>
-                                <div className="flex-1 bg-slate-600/60 h-4/5 rounded-t-sm"></div>
-                                <div className="flex-1 bg-slate-800 h-full rounded-t-sm"></div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                                <div className="h-full rounded-full bg-slate-700 transition-all" style={{ width: `${Math.min(100, Math.max(0, vpsMetrics?.disk?.usagePercent || 0))}%` }} />
                             </div>
                         </div>
                     </div>

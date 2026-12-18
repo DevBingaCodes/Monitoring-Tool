@@ -3,6 +3,7 @@ import axios from "axios"
 import { useEffect, useState, useRef } from "react"
 import { endpoint } from "../api"
 import { startContainer, stopContainer, restartContainer } from "../api/docker"
+import { SkeletonBlock } from "./PageSkeleton"
 
 function ContainerDrawer({ isOpen, onClose, containerId, onContainerChanged }) {
     const [dockerContainer, setDockerContainer] = useState(null)
@@ -19,11 +20,11 @@ function ContainerDrawer({ isOpen, onClose, containerId, onContainerChanged }) {
     }, [containerId])
 
     //Container Details Fetch API and useEffect
-    const fetchContainer = async () => {
+    const fetchContainer = async ({ showLoading = true } = {}) => {
         if (!containerId) return
 
         try {
-            setLoading(true)
+            if (showLoading) setLoading(true)
             const response = await axios.get(
                 `${endpoint}/docker/container/${containerId}`
             )
@@ -33,7 +34,7 @@ function ContainerDrawer({ isOpen, onClose, containerId, onContainerChanged }) {
         } catch (error) {
             console.error("Error fetching container details:", error)
         } finally {
-            setLoading(false)
+            if (showLoading) setLoading(false)
         }
     }
 
@@ -41,6 +42,8 @@ function ContainerDrawer({ isOpen, onClose, containerId, onContainerChanged }) {
     useEffect(() => {
         if (isOpen) {
             fetchContainer()
+            const interval = setInterval(() => fetchContainer({ showLoading: false }), 5000)
+            return () => clearInterval(interval)
         }
     }, [containerId, isOpen])
 
@@ -199,11 +202,11 @@ function ContainerDrawer({ isOpen, onClose, containerId, onContainerChanged }) {
                 <div className="flex-1 overflow-y-auto">
                     {loading ? (
                         /* Skeleton loader stays isolated completely inside the scroll element */
-                        <div className="animate-pulse space-y-4">
-                            <div className="h-24 bg-gray-200 rounded"></div>
-                            <div className="h-24 bg-gray-200 rounded"></div>
-                            <div className="h-24 bg-gray-200 rounded"></div>
-                            <div className="h-24 bg-gray-200 rounded"></div>
+                        <div className="space-y-4 p-4 sm:p-6">
+                            <SkeletonBlock className="h-24" />
+                            <SkeletonBlock className="h-24" />
+                            <SkeletonBlock className="h-24" />
+                            <SkeletonBlock className="h-24" />
                         </div>
                     ) : (
                         <>
@@ -236,8 +239,8 @@ function ContainerDrawer({ isOpen, onClose, containerId, onContainerChanged }) {
                                                     : "-"}</p>
                                             </div>
                                             <div className="space-y-1">
-                                                <p className="font-normal text-md text-gray-700">Uptime</p>
-                                                <p className="font-semibold text-sm text-black"> {dockerContainer?.uptime}</p>
+                                                <p className="font-normal text-md text-gray-700">{isRunning ? "Uptime" : "Downtime"}</p>
+                                                <p className="font-semibold text-sm text-black">{isRunning ? dockerContainer?.uptime || "-" : dockerContainer?.downtime || "-"}</p>
                                             </div>
                                         </div>
                                     </section>
@@ -307,15 +310,8 @@ function ContainerDrawer({ isOpen, onClose, containerId, onContainerChanged }) {
                                                 </div>
                                                 <Cpu className="text-sky-700" />
                                             </div>
-                                            <div className="h-16 flex items-end gap-1 overflow-hidden">
-                                                <div className="flex-1 bg-sky-500/20 h-1/4 rounded-sm"></div>
-                                                <div className="flex-1 bg-sky-500/20 h-2/4 rounded-sm"></div>
-                                                <div className="flex-1 bg-sky-500/20 h-1/4 rounded-sm"></div>
-                                                <div className="flex-1 bg-sky-900/20 h-3/4 rounded-sm"></div>
-                                                <div className="flex-1 bg-sky-700 h-2/4 rounded-sm"></div>
-                                                <div className="flex-1 bg-sky-500/20 h-1/4 rounded-sm"></div>
-                                                <div className="flex-1 bg-sky-600 h-2/5 rounded-sm"></div>
-                                                <div className="flex-1 bg-sky-900 h-3/4 rounded-sm animate-pulse"></div>
+                                            <div className="h-2 w-full overflow-hidden rounded-full bg-sky-100">
+                                                <div className="h-full rounded-full bg-sky-700 transition-all" style={{ width: `${Math.min(100, Math.max(0, metrics?.cpuPercent ?? 0))}%` }} />
                                             </div>
                                         </div>
                                         {/* <!-- Memory Metric --> */}

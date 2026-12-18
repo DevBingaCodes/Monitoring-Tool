@@ -4,6 +4,7 @@ import axios from "axios"
 import { endpoint } from "../api"
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import { PageSkeleton } from "../components/PageSkeleton"
 
 function Database() {
     const [engines, setEngines] = useState([])
@@ -59,13 +60,7 @@ function Database() {
     }, [])
 
     //Loading State
-    if (loading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center">
-                Loading...
-            </div>
-        )
-    }
+    if (loading) return <PageSkeleton title="Loading databases" />
 
     //Error Return
     if (error) {
