@@ -16,7 +16,6 @@ jobs:
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.SSH_KEY }}
-
       - name: Deploy and Provision VPS
         run: |
           ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} << 'EOF'
@@ -109,14 +108,15 @@ jobs:
 
             # Start or restart the application
             echo "Starting application..."
+            PM2="$APP_DIR/node_modules/.bin/pm2"
 
-            if pm2 describe "$APP_NAME" >/dev/null 2>&1; then
-              pm2 restart "$APP_NAME" --update-env
+            if "$PM2" describe "$APP_NAME" >/dev/null 2>&1; then
+              "$PM2" restart "$APP_NAME" --update-env
             else
-              pm2 start npm --name "$APP_NAME" -- start
+              "$PM2" start npm --name "$APP_NAME" -- start
             fi
 
-            pm2 save
+            "$PM2" save
 
             # Issue or install HTTPS certificate
             echo "Configuring HTTPS..."
@@ -132,5 +132,5 @@ jobs:
             sudo systemctl enable --now certbot.timer
 
             echo "Deployment completed successfully!"
-            pm2 status
+            "$PM2" status
           EOF
