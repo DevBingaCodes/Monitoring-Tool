@@ -64,6 +64,13 @@ jobs:
 
             cd "$APP_DIR"
 
+            # Load VPS-only production settings such as the Prometheus scrape token.
+            if [ -f "$APP_DIR/.env.production" ]; then
+              set -a
+              . "$APP_DIR/.env.production"
+              set +a
+            fi
+
             # Ensure SSH-based GitHub authentication
             git remote set-url origin "$REPO"
 

@@ -5,6 +5,7 @@ const pm2Route = require("./routes/pm2")
 const dockerRoute = require("./routes/docker")
 const dbRoute = require("./routes/dbs")
 const logsROute = require("./routes/logs")
+const { metricsHandler, httpMetricsMiddleware } = require("./services/prometheus")
 
 const app = express();
 
@@ -31,8 +32,10 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions))
+app.use(httpMetricsMiddleware)
 
 //Routes
+app.get("/metrics", metricsHandler)
 app.use("/system-monitor/v1/metrics", metricsRoute)
 app.use("/system-monitor/v1/pm2", pm2Route)
 app.use("/system-monitor/v1/docker", dockerRoute)
