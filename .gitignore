@@ -4,3 +4,5 @@
 
 /services/databases/mongo_data
 /services/databases/mysql_data
+
+.json
