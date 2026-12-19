@@ -43,8 +43,6 @@ app.use(httpMetricsMiddleware)
 
 //Routes
 app.get("/metrics", metricsHandler)
-// Keep /auth as the canonical OAuth callback path, and retain the versioned alias.
-app.use("/auth", authRoute)
 app.use("/system-monitor/v1/auth", authRoute)
 app.use("/system-monitor/v1", requireAuth)
 app.use("/system-monitor/v1/metrics", metricsRoute)

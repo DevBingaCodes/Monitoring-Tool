@@ -12,10 +12,55 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+         # 1. Setup SSH
       - name: Setup SSH
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.SSH_KEY }}
+
+          # 2. Transfer production secrets to the VPS
+      - name: Configure production environment
+        env:
+            
+          GITHUB_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+          GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_CLIENT_SECRET }}
+          GITHUB_CALLBACK_URL: ${{ secrets.OAUTH_CALLBACK_URL }}
+          GITHUB_ALLOWED_USERS:  ${{ secrets.OAUTH_ALLOWED_USERS }}
+          AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
+        run: |
+          set -euo pipefail
+
+          ENV_B64="$(node -e '
+            const keys = [
+              "GITHUB_CLIENT_ID",
+              "GITHUB_CLIENT_SECRET",
+              "GITHUB_CALLBACK_URL",
+              "GITHUB_ALLOWED_USERS",
+              "AUTH_SESSION_SECRET"
+            ];
+
+            for (const key of keys) {
+              if (!process.env[key]) {
+                console.error(`Missing GitHub secret: ${key}`);
+                process.exit(1);
+              }
+            }
+
+            const contents = keys
+              .map(key => `${key}=${JSON.stringify(process.env[key])}`)
+              .join("\n") + "\n";
+
+            process.stdout.write(
+              Buffer.from(contents).toString("base64")
+            );
+          ')"
+
+          printf '%s' "$ENV_B64" | ssh \
+            -o StrictHostKeyChecking=no \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
+            'umask 077; mkdir -p /home/binga/app-configs && base64 --decode > /home/binga/app-configs/Monitoring-Tool.env.tmp && mv /home/binga/app-configs/Monitoring-Tool.env.tmp /home/binga/app-configs/Monitoring-Tool.env && chmod 600 /home/binga/app-configs/Monitoring-Tool.env'
+
+
       - name: Deploy and Provision VPS
         run: |
           ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} << 'EOF'

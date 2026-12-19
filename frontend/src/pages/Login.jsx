@@ -61,9 +61,9 @@ function Login() {
                         disabled={startingLogin}
                         onClick={() => {
                             setStartingLogin(true)
-                            window.location.assign(`${apiOrigin}/auth/github`)
+                            window.location.assign(`${apiOrigin}/system-monitor/v1/auth/github`)
                         }}
-                        className="flex h-12 w-full items-center justify-center gap-3 rounded-md bg-sky-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-sky-900 focus:outline-none focus:ring-2 focus:ring-sky-700 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+                        className="flex h-12 w-full items-center justify-center gap-3 rounded-md bg-sky-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-sky-900 focus:outline-none focus:ring-2 focus:ring-sky-700 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-70 cursor-pointer"
                     >
                         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-current">
                             <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.24-1.62-1.24-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.76 2.15 3.48 1.53.1-.72.39-1.21.7-1.49-2.48-.28-5.08-1.24-5.08-5.52 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.11-1.45 3.05-1.15 3.05-1.15.61 1.54.23 2.68.11 2.96.72.78 1.15 1.78 1.15 3 0 4.29-2.61 5.23-5.1 5.5.4.35.76 1.03.76 2.08v3.09c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z" />

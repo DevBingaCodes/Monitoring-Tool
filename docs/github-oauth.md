@@ -11,18 +11,17 @@ Git.
 For the OAuth App's local callback, use this exact URL:
 
 ```text
-http://127.0.0.1:3500/auth/github/callback
+http://127.0.0.1:3500/system-monitor/v1/auth/github/callback
 ```
 
 Set the same value in `GITHUB_CALLBACK_URL`. OAuth callback URLs must match
 exactly. For production, register and configure:
 
 ```text
-https://api.monitor.skirill.org/auth/github/callback
+https://api.monitor.skirill.org/system-monitor/v1/auth/github/callback
 ```
 
-The versioned alias `/system-monitor/v1/auth` is also available, but use the
-root `/auth` path for the OAuth App callback.
+Use the versioned `/system-monitor/v1/auth` path for OAuth login and callback.
 
 The callback returns to the frontend root after setting the signed session
 cookie. In development, open the frontend at `http://127.0.0.1:5173` and use
@@ -44,7 +43,7 @@ below.
 
 The GitHub approval step is interactive, so start it in a browser:
 
-1. Visit `http://127.0.0.1:3500/auth/github`.
+1. Visit `http://127.0.0.1:3500/system-monitor/v1/auth/github`.
 2. Approve the app on GitHub. The API callback sets an HTTP-only
    `monitor_session` cookie and redirects the browser to the frontend Home page.
 3. In Postman, add a cookie for host `127.0.0.1`, name `monitor_session`, and
@@ -55,14 +54,14 @@ The GitHub approval step is interactive, so start it in a browser:
 5. Send `GET http://127.0.0.1:3500/system-monitor/v1/metrics/vps`; expect `200`.
    Remove the cookie and repeat; expect `401`.
 6. Send `POST http://127.0.0.1:3500/system-monitor/v1/auth/logout`, remove the
-   cookie from Postman's jar, then call `/auth/me` again; expect `401`.
+   cookie from Postman's jar, then call `/system-monitor/v1/auth/me` again; expect `401`.
 
-Other useful checks: `/auth/me` without a cookie returns `401`; an account
+Other useful checks: `/system-monitor/v1/auth/me` without a cookie returns `401`; an account
 outside the allowlist gets `403` at callback; a callback with a changed or
 missing `state` gets `403`; a GitHub cancellation returns `401` and creates no
 session.
 
 The backend auth guard protects all `/system-monitor/v1` routes except the
-public `/auth` flow. The frontend sends the session cookie with API requests
-and checks `/auth/me` before showing the dashboard.
+public `/system-monitor/v1/auth` flow. The frontend sends the session cookie
+with API requests and checks `/system-monitor/v1/auth/me` before showing the dashboard.
 `/metrics` remains protected by its separate Prometheus bearer-token setting.
