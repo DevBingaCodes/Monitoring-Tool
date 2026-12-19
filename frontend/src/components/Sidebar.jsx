@@ -7,12 +7,33 @@ import {
     Database,
     Grip,
     Home,
-    Logs
+    Logs,
+    LogOut
 } from "lucide-react"
 
-import { NavLink } from "react-router-dom"
+import { NavLink, useNavigate } from "react-router-dom"
+import { useState } from "react"
+import { useAuth } from "../auth/AuthContext"
 
 function Sidebar({ isOpen, setIsOpen }) {
+    const { user, logout } = useAuth()
+    const navigate = useNavigate()
+    const [loggingOut, setLoggingOut] = useState(false)
+    const [logoutError, setLogoutError] = useState("")
+
+    const handleLogout = async () => {
+        setLoggingOut(true)
+        setLogoutError("")
+        try {
+            await logout()
+            navigate("/auth/login", { replace: true })
+        } catch {
+            setLogoutError("Could not sign out. Please try again.")
+        } finally {
+            setLoggingOut(false)
+        }
+    }
+
     const navItems = [
         {
             label: "Home",
@@ -51,14 +72,14 @@ function Sidebar({ isOpen, setIsOpen }) {
         <>
             {/* Overlay (mobile only) */}
             <div
-                onClick={() => setIsOpen(false)}
+                onClick={() => setIsOpen?.(false)}
                 className={`fixed inset-0 bg-black/40 z-40 md:hidden transition-opacity ${isOpen ? "block" : "hidden"
                     }`}
             />
 
             <aside
                 className={`
-                    fixed top-0 left-0 h-screen z-50
+                    fixed top-0 left-0 h-screen z-50 flex flex-col
                     w-64 bg-white border-r border-gray-300
                     transform transition-transform duration-300
 
@@ -83,7 +104,7 @@ function Sidebar({ isOpen, setIsOpen }) {
                 </div>
 
                 {/* Nav */}
-                <nav className="flex-1 mt-4 px-3 space-y-1">
+                <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3">
                     {navItems.map((item) => {
                         const Icon = item.icon
 
@@ -92,7 +113,7 @@ function Sidebar({ isOpen, setIsOpen }) {
                                 key={item.path}
                                 to={item.path}
                                 end={item.path === "/"}
-                                onClick={() => setIsOpen(false)} // close on mobile
+                                onClick={() => setIsOpen?.(false)}
                                 className={({ isActive }) =>
                                     `
                                     flex items-center gap-3 px-3 py-2 rounded-lg transition-colors
@@ -118,6 +139,34 @@ function Sidebar({ isOpen, setIsOpen }) {
                         )
                     })}
                 </nav>
+
+                <div className="mt-auto border-t border-gray-200 p-3">
+                    {user?.login && (
+                        <div className="mb-3 flex min-w-0 items-center gap-2 px-2">
+                            {user.avatarUrl ? (
+                                <img src={user.avatarUrl} alt="" className="h-8 w-8 rounded-full" />
+                            ) : (
+                                <div className="grid h-8 w-8 place-items-center rounded-full bg-sky-100 text-xs font-bold text-sky-900">
+                                    {user.login.slice(0, 1).toUpperCase()}
+                                </div>
+                            )}
+                            <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-gray-800">{user.name || user.login}</p>
+                                <p className="truncate text-[11px] text-gray-500">@{user.login}</p>
+                            </div>
+                        </div>
+                    )}
+                    {logoutError && <p role="alert" className="mb-2 px-1 text-xs text-red-700">{logoutError}</p>}
+                    <button
+                        type="button"
+                        onClick={handleLogout}
+                        disabled={loggingOut}
+                        className="flex w-full items-center justify-center gap-2 rounded-lg border border-sky-900 bg-sky-800 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-sky-900 focus:outline-none focus:ring-2 focus:ring-sky-700 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+                    >
+                        <LogOut size={16} />
+                        {loggingOut ? "Signing out…" : "Sign out"}
+                    </button>
+                </div>
             </aside>
         </>
     )

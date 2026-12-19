@@ -1,94 +1,92 @@
 const Docker = require("dockerode")
-const { exec } = require("child_process")
+const { execFile } = require("child_process")
 const util = require("util")
 
-const execAsync = util.promisify(exec)
-
+const execFileAsync = util.promisify(execFile)
 const docker = new Docker({ socketPath: "/var/run/docker.sock" })
 
-//Postgres Detection Service
-const postgresService = async () => {
-    const databases = []
+const isPostgresImage = image => {
+    const repository = image.toLowerCase()
+        .split("@")[0]
+        .replace(/:[^/:]+$/, "")
+        .split("/")
+        .pop()
 
+    return repository === "postgres" || repository === "postgresql" || repository === "postgis"
+}
+
+const discoverDockerDatabases = async () => {
     try {
-        //Step 1; Look for PostgreSQL docker containers
         const containers = await docker.listContainers({ all: true })
 
-        const postgresContainers = containers.filter(container => container.Image.toLowerCase().includes("postgres"))
-
-        postgresContainers.forEach(container => {
-            databases.push({
+        return containers
+            .filter(container => isPostgresImage(container.Image || ""))
+            .map(container => ({
                 id: container.Id,
                 engine: "PostgreSQL",
                 source: "docker",
                 status: container.State,
-                container: container.Names[0].replace("/", ""),
-                image: container.Image
-            })
-        })
-
-        //Step 2: Look for POstgreSQL running on the host
-        try {
-            const { stdout } = await execAsync(
-                "/usr/bin/pg_lsclusters --no-header",
-                {
-                    timeout: 5000
-                }
-            )
-
-            const lines = stdout
-                .trim()
-                .split("\n")
-                .filter(Boolean)
-
-            lines.forEach(line => {
-                const parts = line.trim().split(/\s+/)
-
-                if (parts.length < 7) {
-                    console.warn( "Skipping malformed PostgreSQL cluster entry:", line )
-
-                    return
-                }
-
-                const [
-                    version,
-                    cluster,
-                    port,
-                    status,
-                    owner,
-                    dataDirectory,
-                    logFile
-                ] = parts
-
-                databases.push({
-                    id: `postgres-host-${version}-${cluster}`,
-                    engine: "PostgreSQL",
-                    source: "host",
-                    status: status === "online"
-                        ? "running"
-                        : "stopped",
-                    version,
-                    cluster,
-                    port: Number(port),
-                    owner,
-                    dataDirectory,
-                    logFile
-                })
-            })
-
-        } catch (error) {
-            console.error(
-                "PostgreSQL host discovery failed:",
-                error.message
-            )
-        }
-
-        return databases
-
+                container: (container.Names?.[0] || "").replace(/^\//, ""),
+                image: container.Image,
+                port: container.Ports?.find(port => port.PrivatePort === 5432)?.PublicPort || null
+            }))
     } catch (error) {
-        console.error("PostgreSQL discovery error:", error)
+        console.error("PostgreSQL Docker discovery failed:", error.message)
         return []
     }
+}
+
+const discoverHostClusters = async () => {
+    try {
+        const { stdout } = await execFileAsync(
+            "/usr/bin/pg_lsclusters",
+            ["--no-header"],
+            { timeout: 5000 }
+        )
+        const clusters = stdout.trim().split("\n").filter(Boolean)
+
+        return clusters.flatMap(line => {
+            const parts = line.trim().split(/\s+/)
+            if (parts.length < 7) {
+                console.warn("Skipping malformed PostgreSQL cluster entry:", line)
+                return []
+            }
+
+            const [version, cluster, port, clusterStatus, owner, dataDirectory, ...logFileParts] = parts
+            const online = clusterStatus === "online"
+
+            return [{
+                id: `postgres-host-${version}-${cluster}`,
+                engine: "PostgreSQL",
+                source: "host",
+                status: online ? "running" : "stopped",
+                clusterStatus,
+                service: `postgresql@${version}-${cluster}.service`,
+                version,
+                cluster,
+                port: Number(port),
+                owner,
+                dataDirectory,
+                logFile: logFileParts.join(" ")
+            }]
+        })
+    } catch (error) {
+        // This utility is supplied by postgresql-common on Debian/Ubuntu.
+        // A missing utility must not hide databases detected through Docker.
+        if (error.killed || error.signal) {
+            console.error("PostgreSQL host discovery timed out:", error.message)
+        }
+        return []
+    }
+}
+
+const postgresService = async () => {
+    const [dockerDatabases, hostClusters] = await Promise.all([
+        discoverDockerDatabases(),
+        discoverHostClusters()
+    ])
+
+    return [...dockerDatabases, ...hostClusters]
 }
 
 module.exports = postgresService

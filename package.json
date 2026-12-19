@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon index.js",
+    "dev": "NODE_ENV=development nodemon index.js",
     "start": "NODE_ENV=production node index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -14,6 +14,7 @@
   "dependencies": {
     "@prometheus-io/client": "^0.16.1",
     "cors": "^2.8.6",
+    "dotenv": "^17.2.3",
     "dockerode": "^5.0.0",
     "express": "^5.2.1",
     "nodemon": "^3.1.14",

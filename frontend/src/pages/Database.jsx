@@ -175,7 +175,7 @@ function Database() {
                                         </td>
 
                                         <td className="px-4 py-3">
-                                            {db.container || "System Service"}
+                                            {db.container || db.service || "System Service"}
                                         </td>
 
                                         <td className="px-4 py-3 capitalize">
@@ -183,7 +183,7 @@ function Database() {
                                         </td>
 
                                         <td className="px-4 py-3">
-                                            {db.image ?? "-"}
+                                            {db.image ?? db.version ?? "-"}
                                         </td>
 
                                         <td className="px-4 py-3">
@@ -200,13 +200,18 @@ function Database() {
                                                         }`}
                                                 />
                                                 {db.status}
+                                                {(db.clusterStatus || db.systemdState) && (
+                                                    <span className="ml-2 text-[10px] text-gray-500">
+                                                        ({db.clusterStatus || db.systemdState})
+                                                    </span>
+                                                )}
                                             </span>
                                         </td>
 
                                         <td className="px-4 py-3 text-sm text-gray-500">
                                             {db.source === "docker"
                                                 ? db.container
-                                                : "localhost"}
+                                                : `localhost${db.port ? `:${db.port}` : ""}`}
                                         </td>
                                     </tr>
                                 ))}

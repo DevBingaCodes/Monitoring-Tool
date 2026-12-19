@@ -1,3 +1,8 @@
+const fs = require("fs")
+const dotenv = require("dotenv")
+const envFile = process.env.NODE_ENV === "production" ? ".env.production" : ".env"
+if (fs.existsSync(envFile)) dotenv.config({ path: envFile })
+
 const express = require("express")
 const cors = require("cors")
 const metricsRoute = require("./routes/metrics")
@@ -5,7 +10,9 @@ const pm2Route = require("./routes/pm2")
 const dockerRoute = require("./routes/docker")
 const dbRoute = require("./routes/dbs")
 const logsROute = require("./routes/logs")
+const authRoute = require("./routes/auth")
 const { metricsHandler, httpMetricsMiddleware } = require("./services/prometheus")
+const { requireAuth } = require("./services/auth-session")
 
 const app = express();
 
@@ -36,6 +43,10 @@ app.use(httpMetricsMiddleware)
 
 //Routes
 app.get("/metrics", metricsHandler)
+// Keep /auth as the canonical OAuth callback path, and retain the versioned alias.
+app.use("/auth", authRoute)
+app.use("/system-monitor/v1/auth", authRoute)
+app.use("/system-monitor/v1", requireAuth)
 app.use("/system-monitor/v1/metrics", metricsRoute)
 app.use("/system-monitor/v1/pm2", pm2Route)
 app.use("/system-monitor/v1/docker", dockerRoute)
