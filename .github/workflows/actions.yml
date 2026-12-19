@@ -185,5 +185,5 @@ jobs:
             sudo systemctl enable --now certbot.timer
 
             echo "Deployment completed successfully!"
-            "$PM2" status
+            pm2 status
           EOF
