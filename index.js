@@ -1,4 +1,5 @@
 const fs = require("fs")
+require("dotenv").config()
 const express = require("express")
 const cors = require("cors")
 const metricsRoute = require("./routes/metrics")
