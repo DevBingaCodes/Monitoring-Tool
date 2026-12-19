@@ -2,6 +2,20 @@
 
 A self-hosted dashboard for checking and managing a Linux VPS. The project has a React frontend, an Express API, and a Prometheus scrape endpoint. The API reads host, PM2, and Docker state from the machine where it runs, so it is intended to run on the server being monitored (or in a container with access to that server's Docker socket and PM2 data).
 
+## Screenshots
+
+### Dashboard
+
+<img src="./Screenshot%202026-12-19%20034919.png" alt="Monitoring dashboard showing server health, CPU, memory, disk, and active applications" width="100%">
+
+### Docker containers
+
+<img src="./Screenshot%202026-12-19%20034948.png" alt="Docker container list with running state, image, exposed ports, and actions" width="100%">
+
+### Container details
+
+<img src="./Screenshot%202026-12-19%20035021.png" alt="Docker container details drawer with configuration, metrics, logs, and networking tabs" width="100%">
+
 ## What it does
 
 - Shows VPS CPU, memory, disk, network, uptime, and operating-system information.
