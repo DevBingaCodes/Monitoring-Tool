@@ -1,8 +1,4 @@
 const fs = require("fs")
-const dotenv = require("dotenv")
-const envFile = process.env.NODE_ENV === "production" ? ".env.production" : ".env"
-if (fs.existsSync(envFile)) dotenv.config({ path: envFile })
-
 const express = require("express")
 const cors = require("cors")
 const metricsRoute = require("./routes/metrics")
@@ -19,11 +15,18 @@ const app = express();
 app.use(express.json())
 
 //Cors
+const isProduction = process.env.NODE_ENV === "production"
+
 const allowedOrigins = [
   "http://127.0.0.1:5173",
   "http://localhost:5173",
-  "https://monitor.skirill.org"
+  "https://monitor.skirill.org",
 
+    ...(isProduction
+    ? [
+        "https://monitor.skirill.org",
+      ]
+    : [])
 ];
 
 const corsOptions = {

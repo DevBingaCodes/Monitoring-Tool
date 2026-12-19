@@ -21,7 +21,6 @@ jobs:
           # 2. Transfer production secrets to the VPS
       - name: Configure production environment
         env:
-            
           GITHUB_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
           GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_CLIENT_SECRET }}
           GITHUB_CALLBACK_URL: ${{ secrets.OAUTH_CALLBACK_URL }}
@@ -71,6 +70,7 @@ jobs:
             DOMAIN="api.monitor.skirill.org"
             PORT="3500"
             REPO="git@github.com:DevBingaCodes/Monitoring-Tool.git"
+            ENV_FILE="/home/binga/app-configs/Monitoring-Tool.env"
 
             # Load Node.js through NVM
             export NVM_DIR="$HOME/.nvm"
@@ -109,22 +109,24 @@ jobs:
 
             cd "$APP_DIR"
 
-            # Load VPS-only production settings such as the Prometheus scrape token.
-            if [ -f "$APP_DIR/.env.production" ]; then
-              set -a
-              . "$APP_DIR/.env.production"
-              set +a
-            fi
-
             # Ensure SSH-based GitHub authentication
             git remote set-url origin "$REPO"
 
-            echo "Pulling latest code..."
+             echo "Pulling latest code..."
             git pull --ff-only origin master
 
-            # Install production dependencies
+            # Connect protected environment file
+            if [ ! -f "$ENV_FILE" ]; then
+              echo "Production environment file is missing."
+              exit 1
+            fi
+
+            # Install Production Dependencies
             echo "Installing production dependencies..."
             npm ci --omit=dev
+
+            # Apply the protected environment file to app directory
+            ln -sfn "$ENV_FILE" "$APP_DIR/.env"
 
             # Configure Nginx on first deployment
             NGINX_CONFIG="/etc/nginx/sites-available/$DOMAIN"
@@ -158,17 +160,16 @@ jobs:
             sudo systemctl enable --now nginx
             sudo systemctl reload nginx
 
-            # Start or restart the application
+            # Start or restart the application using PM2
             echo "Starting application..."
-            PM2="$APP_DIR/node_modules/.bin/pm2"
 
-            if "$PM2" describe "$APP_NAME" >/dev/null 2>&1; then
-              "$PM2" restart "$APP_NAME" --update-env
+           if pm2 describe "$APP_NAME" >/dev/null 2>&1; then
+              pm2 restart "$APP_NAME" --update-env
             else
-              "$PM2" start npm --name "$APP_NAME" -- start
+              pm2 start npm --name "$APP_NAME" -- start
             fi
 
-            "$PM2" save
+            pm2 save
 
             # Issue or install HTTPS certificate
             echo "Configuring HTTPS..."
