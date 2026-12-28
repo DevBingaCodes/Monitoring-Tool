@@ -1,14 +1,12 @@
 import {
     Activity,
-    LayoutDashboard,
-    Bell,
-    Settings,
     Container,
     Database,
     Grip,
     Home,
     Logs,
-    LogOut
+    LogOut,
+    Network
 } from "lucide-react"
 
 import { NavLink, useNavigate } from "react-router-dom"
@@ -56,10 +54,9 @@ function Sidebar({ isOpen, setIsOpen }) {
             path: "/databases"
         },
         {
-            label: "Alerts",
-            icon: Bell,
-            path: "/alerts",
-            badge: 12
+            label: "NGINX",
+            icon: Network,
+            path: "/nginx"
         },
         {
             label: "Logs",

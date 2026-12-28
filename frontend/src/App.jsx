@@ -4,7 +4,7 @@ import AppDetails from "./pages/AppDetails";
 import Layout from "./components/Layout";
 import DockerApps from "./pages/DockerApps";
 import Database from "./pages/Database";
-import Alerts from "./pages/Alerts";
+import Nginx from "./pages/Nginx";
 import Home from "./pages/Home";
 import Logs from "./pages/Logs"
 import Login from "./pages/Login";
@@ -24,7 +24,7 @@ function App() {
             <Route path="/apps/pm2/:name" element={<AppDetails />} />
             <Route path="/apps/docker" element={<DockerApps />} />
             <Route path="/databases" element={<Database />} />
-            <Route path="/alerts" element={<Alerts />} />
+            <Route path="/nginx" element={<Nginx />} />
             <Route path="/logs" element={<Logs />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
