@@ -118,6 +118,39 @@ const readDirectoryEntries = async directoryPath => {
     }
 }
 
+// Extract the common listener ports and host names from a site file. This is a
+// lightweight config summary for the list view; the drawer still shows the
+// complete file, including directives and included snippets not summarized here.
+const getSiteMetadata = config => {
+    const uncommentedConfig = config.replace(/#.*$/gm, "")
+    const ports = new Set()
+    const domains = new Set()
+    const directivePattern = /\b(listen|server_name)\s+([^;]+);/g
+
+    for (const match of uncommentedConfig.matchAll(directivePattern)) {
+        const directive = match[1]
+        const values = match[2].trim().split(/\s+/)
+
+        if (directive === "server_name") {
+            values.forEach(domain => domains.add(domain))
+            continue
+        }
+
+        // A listen address can be `80`, `*:443`, `127.0.0.1:8080`, or
+        // `[::]:443`. Unix socket listeners do not have a TCP port to show.
+        const address = values[0]
+        if (!address || address.startsWith("unix:")) continue
+
+        const portMatch = address.match(/:(\d+)$/) || address.match(/^(\d+)$/)
+        if (portMatch) ports.add(portMatch[1])
+    }
+
+    return {
+        ports: [...ports].sort((first, second) => Number(first) - Number(second)),
+        domains: [...domains]
+    }
+}
+
 // Nginx's common sites-available/sites-enabled layout uses files or symlinks.
 // Union both directories so enabled-only sites are visible as well.
 const listSites = async () => {
@@ -138,13 +171,30 @@ const listSites = async () => {
     )
     const siteNames = new Set([...availableNames, ...enabledNames])
 
-    return [...siteNames]
-        .sort((first, second) => first.localeCompare(second))
-        .map(name => ({
-            name,
-            available: availableNames.has(name),
-            enabled: enabledNames.has(name)
-        }))
+    return Promise.all(
+        [...siteNames]
+            .sort((first, second) => first.localeCompare(second))
+            .map(async name => {
+                let metadata = { ports: [], domains: [] }
+
+                try {
+                    const configPath = await resolveSiteFile(name)
+                    const config = await fs.readFile(configPath, "utf8")
+                    metadata = getSiteMetadata(config)
+                } catch (error) {
+                    // Keep an unusual or unreadable symlink visible in the site
+                    // list, but do not follow it outside the configured roots.
+                    if (error.statusCode !== 403 && error.statusCode !== 404) throw error
+                }
+
+                return {
+                    name,
+                    available: availableNames.has(name),
+                    enabled: enabledNames.has(name),
+                    ...metadata
+                }
+            })
+    )
 }
 
 // Site names are used as single path components. This allowlist blocks path

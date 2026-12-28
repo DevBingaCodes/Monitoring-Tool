@@ -109,9 +109,14 @@ function Nginx() {
                                 <p className="text-xs font-medium uppercase tracking-wide text-gray-600">Installation</p>
                                 <Server className="text-sky-800" />
                             </div>
-                            <p className="text-xl font-bold text-black sm:text-2xl">
-                                {status?.installed ? "Installed" : "Not detected"}
-                            </p>
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                                <p className="text-xl font-bold text-black sm:text-2xl">
+                                    {status?.installed ? "Installed" : "Not detected"}
+                                </p>
+                                {status?.version && (
+                                    <span className="text-xs font-medium text-gray-500">v{status.version}</span>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </article>
@@ -163,44 +168,52 @@ function Nginx() {
                             <p className="mt-1 text-xs text-gray-500">The configured Nginx site directories may be empty or unavailable.</p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-gray-100">
-                            {sites.map(site => {
-                                return (
-                                    <div
-                                        key={site.name}
-                                        className="flex items-center justify-between gap-4 bg-white px-4 py-3 transition-colors hover:bg-gray-50 sm:px-5"
-                                    >
-                                        <span className="min-w-0">
-                                            <span className="block truncate text-sm font-medium text-gray-900">{site.name}</span>
-                                            <span className="mt-1 block text-xs text-gray-500">
-                                                {site.available ? "Available" : "Enabled only"}
-                                            </span>
-                                        </span>
-                                        <div className="flex shrink-0 items-center gap-2">
-                                            <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${site.enabled
-                                                ? "border-green-200 bg-green-50 text-green-700"
-                                                : "border-gray-200 bg-gray-50 text-gray-600"
-                                                }`}>
-                                                {site.enabled ? "Enabled" : "Disabled"}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setDrawerSiteName(site.name)
-                                                    setIsDrawerOpen(true)
-                                                }}
-                                                aria-label={`View ${site.name} details`}
-                                                className="group/tooltip relative rounded-sm p-1.5 text-gray-500 transition-colors hover:bg-gray-200"
-                                            >
-                                                <Eye size={18} />
-                                                <span className="pointer-events-none absolute -top-8 left-1/2 z-10 -translate-x-1/2 scale-0 whitespace-nowrap rounded bg-sky-900 px-2 py-1 text-xs text-white transition-all group-hover/tooltip:scale-100">
-                                                    View Details
+                        <div className="overflow-x-auto">
+                            <div className="min-w-[640px]">
+                                <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(5rem,.6fr)_minmax(0,1.5fr)_auto] items-center gap-3 border-b border-gray-200 bg-gray-100 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-600 sm:px-5">
+                                    <span>Site</span>
+                                    <span>Port</span>
+                                    <span>Domain</span>
+                                    <span className="text-right">Status / View</span>
+                                </div>
+                                <div className="divide-y divide-gray-100">
+                                    {sites.map(site => (
+                                        <button
+                                            type="button"
+                                            key={site.name}
+                                            onClick={() => {
+                                                setDrawerSiteName(site.name)
+                                                setIsDrawerOpen(true)
+                                            }}
+                                            aria-label={`View ${site.name} details`}
+                                            className="group grid w-full cursor-pointer grid-cols-[minmax(0,1.4fr)_minmax(5rem,.6fr)_minmax(0,1.5fr)_auto] items-center gap-3 bg-white px-4 py-3 text-left transition-colors hover:bg-gray-50 sm:px-5"
+                                        >
+                                            <span className="min-w-0">
+                                                <span className="block truncate text-sm font-medium text-gray-900">{site.name}</span>
+                                                <span className="mt-1 block text-xs text-gray-500">
+                                                    {site.available ? "Available" : "Enabled only"}
                                                 </span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                )
-                            })}
+                                            </span>
+                                            <span className="text-sm text-gray-700">{site.ports?.join(", ") || "-"}</span>
+                                            <span className="truncate text-sm text-gray-700">{site.domains?.join(", ") || "-"}</span>
+                                            <div className="flex shrink-0 items-center justify-end gap-2">
+                                                <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${site.enabled
+                                                    ? "border-green-200 bg-green-50 text-green-700"
+                                                    : "border-gray-200 bg-gray-50 text-gray-600"
+                                                    }`}>
+                                                    {site.enabled ? "Enabled" : "Disabled"}
+                                                </span>
+                                                <span className="group/tooltip relative rounded-sm p-1.5 text-gray-500 transition-colors group-hover:bg-gray-200">
+                                                    <Eye size={18} />
+                                                    <span className="pointer-events-none absolute -top-8 left-1/2 z-10 -translate-x-1/2 scale-0 whitespace-nowrap rounded bg-sky-900 px-2 py-1 text-xs text-white transition-all group-hover/tooltip:scale-100">
+                                                        View Details
+                                                    </span>
+                                                </span>
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
                         </div>
                     )}
                 </section>

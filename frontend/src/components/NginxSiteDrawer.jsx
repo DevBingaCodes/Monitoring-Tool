@@ -57,7 +57,7 @@ function NginxSiteDrawer({ isOpen, onClose, siteName }) {
                         type="button"
                         onClick={onClose}
                         aria-label="Close site details"
-                        className="ml-3 rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-800"
+                        className="ml-3 cursor-pointer rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-800"
                     >
                         <X />
                     </button>
