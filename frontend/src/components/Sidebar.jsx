@@ -92,10 +92,10 @@ function Sidebar({ isOpen, setIsOpen }) {
 
                     <div className="flex flex-col">
                         <span className="text-sm font-bold">
-                            Skirill Monitor
+                            Skirill 
                         </span>
                         <span className="text-[8px] uppercase tracking-wider text-gray-500 font-bold">
-                            Infrastructure v2.4
+                            Control Panel
                         </span>
                     </div>
                 </div>

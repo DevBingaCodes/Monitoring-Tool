@@ -43,7 +43,7 @@ function Login() {
                             <Activity size={30} strokeWidth={2} />
                         </div>
                         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
-                            Sign in to Skirill Monitor
+                            Sign in to Skirill VPS Control Panel
                         </h1>
                         <p className="mt-2 max-w-xs text-sm leading-6 text-gray-600">
                             Continue with your approved GitHub account to monitor and manage this VPS.

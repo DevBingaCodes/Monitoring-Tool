@@ -120,6 +120,10 @@ All application API routes are versioned under `/system-monitor/v1`. Auth routes
 | `POST` | `/system-monitor/v1/docker/container/:id/stop` | Stop a container |
 | `POST` | `/system-monitor/v1/docker/container/:id/restart` | Restart a container |
 | `GET` | `/system-monitor/v1/db/databases` | Discover supported host and Docker database services |
+| `GET` | `/system-monitor/v1/logs/sources` | Discover system, Nginx, Docker, PM2, and database log targets |
+| `GET` | `/system-monitor/v1/logs?source=...&target=...&stream=...&limit=...&since=...` | Fetch a bounded log snapshot from a selected source |
+
+The log API returns normalized entries with a source, target, stream, timestamp when available, and message. `source` can be `system`, `nginx`, `docker`, `pm2`, or `database`. `target` values come from `/logs/sources`; the default limit is 200 entries and the maximum is 1000. System journal and Docker-backed requests support `since` as an ISO timestamp.
 
 `GET /metrics` is the separate Prometheus scrape endpoint. It is outside the versioned application API and is protected by `PROMETHEUS_METRICS_TOKEN` when that variable is set. See [docs/prometheus.md](docs/prometheus.md) for the scrape configuration and metric names.
 
@@ -140,6 +144,11 @@ The API loads `.env` at startup. `.env.example` lists the local settings.
 | `PROMETHEUS_METRICS_TOKEN` | No | Bearer token required by `GET /metrics` when configured |
 | `HOST_PM2_HOME` | No | Host PM2 data directory when the API runs in a container |
 | `PM2_HOME` | No | PM2 data directory visible to the API process |
+| `DOCKER_SOCKET` | No | Docker socket path; defaults to `/var/run/docker.sock` |
+| `NGINX_ACCESS_LOG_PATH` | No | Nginx access log path; defaults to `/var/log/nginx/access.log` |
+| `NGINX_ERROR_LOG_PATH` | No | Nginx error log path; defaults to `/var/log/nginx/error.log` |
+| `JOURNALCTL_BIN` | No | `journalctl` executable path; defaults to `journalctl` in `PATH` |
+| `SYSTEMCTL_BIN` | No | `systemctl` executable path; defaults to `systemctl` in `PATH` |
 
 \* Configure at least one allowlist variable. Usernames are case-insensitive; IDs are stable if a GitHub login changes.
 

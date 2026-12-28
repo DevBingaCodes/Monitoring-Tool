@@ -2,9 +2,10 @@ import Sidebar from "../components/Sidebar"
 import axios from "axios"
 import { endpoint } from "../api"
 import { useEffect, useState } from "react"
-import { Calendar, ChartLine, Cpu, Database, RotateCw, Server } from "lucide-react"
+import { ChartLine, Cpu, Database, RotateCw, Server } from "lucide-react"
 import { Link } from "react-router-dom"
 import { PageSkeleton } from "../components/PageSkeleton"
+import { getLogs } from "../api/logs"
 
 function Home() {
     const [vpsMetrics, setVpsMetrics] = useState(null)
@@ -12,6 +13,9 @@ function Home() {
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
     const [error, setError] = useState(null)
+    const [recentLogs, setRecentLogs] = useState([])
+    const [recentLogsLoading, setRecentLogsLoading] = useState(true)
+    const [recentLogsError, setRecentLogsError] = useState(false)
 
     //Dashboard Data API and useEffect
     const fetchDashboardData = async ({
@@ -60,6 +64,62 @@ function Home() {
 
         return () => clearInterval(interval)
     }, [])
+
+    // The dashboard's recent panel is focused on the PM2 apps shown beside it.
+    // Fetch a few tail lines per app and refresh them independently of metrics.
+    useEffect(() => {
+        const apps = appsMetrics?.apps
+        if (!apps) return undefined
+
+        let isCurrentEffect = true
+        const fetchRecentLogs = async () => {
+            if (apps.length === 0) {
+                setRecentLogs([])
+                setRecentLogsLoading(false)
+                setRecentLogsError(false)
+                return
+            }
+
+            const results = await Promise.allSettled(
+                apps.map(app => getLogs({
+                    source: "pm2",
+                    target: String(app.id),
+                    stream: "all",
+                    limit: 4
+                }))
+            )
+
+            if (!isCurrentEffect) return
+
+            const entries = results.flatMap((result, index) => {
+                if (result.status !== "fulfilled") return []
+                const app = apps[index]
+                return (result.value.data.entries || []).map(entry => ({
+                    ...entry,
+                    appName: app.name,
+                    appId: app.id
+                }))
+            })
+
+            entries.sort((first, second) => {
+                const firstTime = first.timestamp ? Date.parse(first.timestamp) : 0
+                const secondTime = second.timestamp ? Date.parse(second.timestamp) : 0
+                return secondTime - firstTime
+            })
+
+            setRecentLogs(entries.slice(0, 12))
+            setRecentLogsError(results.every(result => result.status === "rejected"))
+            setRecentLogsLoading(false)
+        }
+
+        fetchRecentLogs()
+        const intervalId = window.setInterval(fetchRecentLogs, 10000)
+
+        return () => {
+            isCurrentEffect = false
+            window.clearInterval(intervalId)
+        }
+    }, [appsMetrics?.apps])
 
     //Loading State
     if (loading) return <PageSkeleton title="Loading dashboard" />
@@ -302,18 +362,48 @@ function Home() {
                             </div>
                         </div>
 
-                        {/* Recent Alerts Section */}
+                        {/* Recent Logs Section */}
                         <div className="col-span-12 lg:col-span-4 bg-gray-100 border border-gray-300 rounded-sm flex flex-col h-full overflow-hidden">
-                            <div className="px-6 py-5 border border-gray-300 flex justify-between items-center bg-gray-100">
-                                <h2 className="font-semibold text-sm text-gray-700">Recent Alerts</h2>
-                                <span className="bg-sky-500/10 text-sky-800 text-[11px] px-2 py-0.5 rounded font-bold">128 LOGS/S</span>
+                            <div className="px-6 py-5 border border-gray-300 flex justify-between items-center gap-3 bg-gray-100">
+                                <h2 className="font-semibold text-sm text-gray-700">Recent Logs</h2>
+                                <Link to="/logs?source=pm2" className="shrink-0 text-xs font-semibold text-sky-800 hover:text-sky-900 hover:underline">
+                                    View all
+                                </Link>
                             </div>
                             <div className="flex-1 overflow-y-auto max-h-80 lg:max-h-[460px] p-4 space-y-3">
-
-                                {/* Alert Item */}
-                                <div className="flex gap-4 p-3 hover:bg-gray-50 rounded-sm transition-all border border-transparent hover:border-gray-400/30">
-                                    <div className="mt-1 w-2 h-2 rounded-full bg-error shrink-0"></div>
-                                </div>
+                                {recentLogsLoading ? (
+                                    <div className="space-y-3" aria-busy="true">
+                                        {[0, 1, 2].map(item => (
+                                            <div key={item} className="h-16 animate-pulse rounded-sm bg-white" />
+                                        ))}
+                                    </div>
+                                ) : recentLogsError ? (
+                                    <p className="rounded-sm border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                                        PM2 logs are unavailable for this account.
+                                    </p>
+                                ) : recentLogs.length === 0 ? (
+                                    <p className="rounded-sm border border-gray-200 bg-white p-4 text-center text-xs text-gray-500">
+                                        No recent PM2 log entries.
+                                    </p>
+                                ) : recentLogs.map((entry, index) => (
+                                    <div key={`${entry.appId}-${entry.stream}-${index}`} className="flex gap-3 rounded-sm border border-transparent bg-white p-3 transition-colors hover:border-gray-300">
+                                        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${entry.stream === "stderr" ? "bg-red-500" : "bg-sky-700"}`} />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="mb-1 flex items-center justify-between gap-2">
+                                                <span className="truncate text-xs font-semibold text-gray-800">{entry.appName}</span>
+                                                <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] uppercase ${entry.stream === "stderr" ? "bg-red-50 text-red-700" : "bg-sky-50 text-sky-800"}`}>
+                                                    {entry.stream}
+                                                </span>
+                                            </div>
+                                            <p className="break-words text-xs leading-5 text-gray-600">{entry.message}</p>
+                                            {entry.timestamp && (
+                                                <p className="mt-1 text-[10px] text-gray-400">
+                                                    {new Date(entry.timestamp).toLocaleTimeString()}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         </div>
                     </div>
