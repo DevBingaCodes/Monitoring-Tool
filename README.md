@@ -122,8 +122,21 @@ All application API routes are versioned under `/system-monitor/v1`. Auth routes
 | `GET` | `/system-monitor/v1/db/databases` | Discover supported host and Docker database services |
 | `GET` | `/system-monitor/v1/logs/sources` | Discover system, Nginx, Docker, PM2, and database log targets |
 | `GET` | `/system-monitor/v1/logs?source=...&target=...&stream=...&limit=...&since=...` | Fetch a bounded log snapshot from a selected source |
+| `GET` | `/system-monitor/v1/nginx/status` | Nginx installation and service status |
+| `GET` | `/system-monitor/v1/nginx/sites` | List Nginx sites and their enabled state |
+| `GET` | `/system-monitor/v1/nginx/sites/:name` | Read one Nginx site's config and details |
+| `POST` | `/system-monitor/v1/nginx/sites/add` | Create, validate, enable, and reload a managed site |
+| `PUT` | `/system-monitor/v1/nginx/sites/:name/update` | Update a manager-owned site config |
+| `POST` | `/system-monitor/v1/nginx/sites/:name/enable` | Enable a preserved site and reload Nginx |
+| `DELETE` | `/system-monitor/v1/nginx/sites/:name/disable` | Disable a site while preserving its config |
+| `POST` | `/system-monitor/v1/nginx/validate` | Validate the currently installed Nginx config |
+| `POST` | `/system-monitor/v1/nginx/reload` | Validate and reload Nginx |
 
 The log API returns normalized entries with a source, target, stream, timestamp when available, and message. `source` can be `system`, `nginx`, `docker`, `pm2`, or `database`. `target` values come from `/logs/sources`; the default limit is 200 entries and the maximum is 1000. System journal and Docker-backed requests support `since` as an ISO timestamp.
+
+Nginx site creation and updates accept structured JSON with `name` (creation only), `domains` (array), `ports` (array of numbers), `upstream` (HTTP or HTTPS origin), and optional `tls: { enabled, certificate, certificateKey }`. The manager generates a limited reverse-proxy server block; it does not accept arbitrary Nginx directives. Site changes are validated before reload and are rolled back if validation or reload fails. Disabling a site preserves its available config, and the enable endpoint can restore it.
+
+Nginx management requires the API's operating-system user to write the configured site directories, run `nginx -t`, and reload the configured systemd unit. Configure only those narrow permissions on the VPS; the API does not elevate itself.
 
 `GET /metrics` is the separate Prometheus scrape endpoint. It is outside the versioned application API and is protected by `PROMETHEUS_METRICS_TOKEN` when that variable is set. See [docs/prometheus.md](docs/prometheus.md) for the scrape configuration and metric names.
 
@@ -144,6 +157,10 @@ The API loads `.env` at startup. `.env.example` lists the local settings.
 | `PROMETHEUS_METRICS_TOKEN` | No | Bearer token required by `GET /metrics` when configured |
 | `HOST_PM2_HOME` | No | Host PM2 data directory when the API runs in a container |
 | `PM2_HOME` | No | PM2 data directory visible to the API process |
+| `NGINX_BIN` | No | Nginx executable; defaults to `nginx` in `PATH` |
+| `NGINX_SYSTEMD_UNIT` | No | Nginx systemd unit; defaults to `nginx.service` |
+| `NGINX_SITES_AVAILABLE_DIR` | No | Available-site config directory; defaults to `/etc/nginx/sites-available` |
+| `NGINX_SITES_ENABLED_DIR` | No | Enabled-site symlink directory; defaults to `/etc/nginx/sites-enabled` |
 | `DOCKER_SOCKET` | No | Docker socket path; defaults to `/var/run/docker.sock` |
 | `NGINX_ACCESS_LOG_PATH` | No | Nginx access log path; defaults to `/var/log/nginx/access.log` |
 | `NGINX_ERROR_LOG_PATH` | No | Nginx error log path; defaults to `/var/log/nginx/error.log` |

@@ -5,6 +5,7 @@ import Layout from "./components/Layout";
 import DockerApps from "./pages/DockerApps";
 import Database from "./pages/Database";
 import Nginx from "./pages/Nginx";
+import NginxSiteManage from "./pages/NginxSiteManage";
 import Home from "./pages/Home";
 import Logs from "./pages/Logs"
 import Login from "./pages/Login";
@@ -25,6 +26,8 @@ function App() {
             <Route path="/apps/docker" element={<DockerApps />} />
             <Route path="/databases" element={<Database />} />
             <Route path="/nginx" element={<Nginx />} />
+            <Route path="/nginx/manage/new" element={<NginxSiteManage createMode />} />
+            <Route path="/nginx/manage/:name" element={<NginxSiteManage />} />
             <Route path="/logs" element={<Logs />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

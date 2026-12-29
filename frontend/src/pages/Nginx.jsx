@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
-import { CheckCircle2, CircleAlert, Eye, FileCode2, RefreshCw, Server } from "lucide-react"
+import { Link } from "react-router-dom"
+import { CheckCircle2, CircleAlert, Eye, FileCode2, Plus, RefreshCw, Server, Wrench } from "lucide-react"
 import { getNginxSites, getNginxStatus } from "../api/nginx"
 import NginxSiteDrawer from "../components/NginxSiteDrawer"
 
@@ -83,15 +84,24 @@ function Nginx() {
                         <p className="mt-1 text-sm text-gray-600">Service health and configured site files</p>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={() => refreshNginxData()}
-                        disabled={refreshing}
-                        className="w-full md:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-sky-800 border border-gray-300 rounded-xs text-white text-sm font-medium-500 hover:bg-sky-900 hover:border-sky-500 transition-all active:scale-95 cursor-pointer disabled:cursor-wait disabled:opacity-60"
-                    >
-                        <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
-                        {refreshing ? "Refreshing..." : "Refresh"}
-                    </button>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                        <Link
+                            to="/nginx/manage/new"
+                            className="flex items-center justify-center gap-2 rounded-xs border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 cursor-pointer"
+                        >
+                            <Plus size={16} />
+                            Add Site
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={() => refreshNginxData()}
+                            disabled={refreshing}
+                            className="w-full md:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-sky-800 border border-gray-300 rounded-xs text-white text-sm font-medium-500 hover:bg-sky-900 hover:border-sky-500 transition-all active:scale-95 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                        >
+                            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+                            {refreshing ? "Refreshing..." : "Refresh"}
+                        </button>
+                    </div>
                 </header>
 
             {error && (
@@ -174,17 +184,25 @@ function Nginx() {
                                     <span>Site</span>
                                     <span>Port</span>
                                     <span>Domain</span>
-                                    <span className="text-right">Status / View</span>
+                                    <span className="text-right">Status / Actions</span>
                                 </div>
                                 <div className="divide-y divide-gray-100">
                                     {sites.map(site => (
-                                        <button
-                                            type="button"
+                                        <div
                                             key={site.name}
                                             onClick={() => {
                                                 setDrawerSiteName(site.name)
                                                 setIsDrawerOpen(true)
                                             }}
+                                            onKeyDown={event => {
+                                                if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                                                    event.preventDefault()
+                                                    setDrawerSiteName(site.name)
+                                                    setIsDrawerOpen(true)
+                                                }
+                                            }}
+                                            role="button"
+                                            tabIndex={0}
                                             aria-label={`View ${site.name} details`}
                                             className="group grid w-full cursor-pointer grid-cols-[minmax(0,1.4fr)_minmax(5rem,.6fr)_minmax(0,1.5fr)_auto] items-center gap-3 bg-white px-4 py-3 text-left transition-colors hover:bg-gray-50 sm:px-5"
                                         >
@@ -203,14 +221,32 @@ function Nginx() {
                                                     }`}>
                                                     {site.enabled ? "Enabled" : "Disabled"}
                                                 </span>
-                                                <span className="group/tooltip relative rounded-sm p-1.5 text-gray-500 transition-colors group-hover:bg-gray-200">
+                                                <button
+                                                    type="button"
+                                                    onClick={event => {
+                                                        event.stopPropagation()
+                                                        setDrawerSiteName(site.name)
+                                                        setIsDrawerOpen(true)
+                                                    }}
+                                                    aria-label={`View ${site.name} details`}
+                                                    className="group/tooltip relative rounded-sm p-1.5 text-gray-500 transition-colors group-hover:bg-gray-200 cursor-pointer"
+                                                >
                                                     <Eye size={18} />
                                                     <span className="pointer-events-none absolute -top-8 left-1/2 z-10 -translate-x-1/2 scale-0 whitespace-nowrap rounded bg-sky-900 px-2 py-1 text-xs text-white transition-all group-hover/tooltip:scale-100">
                                                         View Details
                                                     </span>
-                                                </span>
+                                                </button>
+                                                <Link
+                                                    to={`/nginx/manage/${encodeURIComponent(site.name)}`}
+                                                    onClick={event => event.stopPropagation()}
+                                                    aria-label={`Manage ${site.name}`}
+                                                    title={`Manage ${site.name}`}
+                                                    className="rounded-sm p-1.5 text-sky-800 transition-colors hover:bg-sky-50 cursor-pointer"
+                                                >
+                                                    <Wrench size={18} />
+                                                </Link>
                                             </div>
-                                        </button>
+                                        </div>
                                     ))}
                                 </div>
                             </div>
