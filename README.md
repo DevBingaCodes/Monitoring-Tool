@@ -136,7 +136,19 @@ The log API returns normalized entries with a source, target, stream, timestamp 
 
 Nginx site creation and updates accept structured JSON with `name` (creation only), `domains` (array), `ports` (array of numbers), `upstream` (HTTP or HTTPS origin), and optional `tls: { enabled, certificate, certificateKey }`. The manager generates a limited reverse-proxy server block; it does not accept arbitrary Nginx directives. Site changes are validated before reload and are rolled back if validation or reload fails. Disabling a site preserves its available config, and the enable endpoint can restore it.
 
-Nginx management requires the API's operating-system user to write the configured site directories, run `nginx -t`, and reload the configured systemd unit. Configure only those narrow permissions on the VPS; the API does not elevate itself.
+Nginx management keeps the API running as its normal PM2 user. That user needs write and execute access on the configured `sites-available` and `sites-enabled` directories because site changes are written as files and symlinks. On Ubuntu, grant access to only those two directories with ACLs (replace `PM2_USER` with the account that owns the PM2 process):
+
+```sh
+sudo setfacl -m u:PM2_USER:rwx /etc/nginx/sites-available /etc/nginx/sites-enabled
+```
+
+The API also needs to run `nginx -t` and reload the Nginx systemd unit. If the PM2 user is not already authorized to do that, enable the optional non-interactive sudo mode with `NGINX_USE_SUDO=true`, and set `NGINX_BIN`, `SYSTEMCTL_BIN`, and `NGINX_SYSTEMD_UNIT` to the exact paths and unit used in the sudoers rule. Add a rule using `visudo -f /etc/sudoers.d/monitoring-tool-nginx`, replacing the username and verifying the executable paths with `command -v nginx` and `command -v systemctl`:
+
+```sudoers
+PM2_USER ALL=(root) NOPASSWD: /usr/sbin/nginx -t, /usr/bin/systemctl reload nginx.service
+```
+
+The backend invokes only those fixed commands through `sudo -n`; it does not grant the PM2 user general root access. Confirm the rule with `sudo -l -U PM2_USER`, then restart the PM2 app so it reads `NGINX_USE_SUDO=true`. Do not use `chmod 777` on Nginx directories.
 
 `GET /metrics` is the separate Prometheus scrape endpoint. It is outside the versioned application API and is protected by `PROMETHEUS_METRICS_TOKEN` when that variable is set. See [docs/prometheus.md](docs/prometheus.md) for the scrape configuration and metric names.
 
@@ -159,6 +171,8 @@ The API loads `.env` at startup. `.env.example` lists the local settings.
 | `PM2_HOME` | No | PM2 data directory visible to the API process |
 | `NGINX_BIN` | No | Nginx executable; defaults to `nginx` in `PATH` |
 | `NGINX_SYSTEMD_UNIT` | No | Nginx systemd unit; defaults to `nginx.service` |
+| `NGINX_USE_SUDO` | No | Set to `true` to run only `nginx -t` and the configured systemd reload through non-interactive sudo; requires exact sudoers entries |
+| `SUDO_BIN` | No | Sudo executable used when `NGINX_USE_SUDO=true`; defaults to `sudo` in `PATH` |
 | `NGINX_SITES_AVAILABLE_DIR` | No | Available-site config directory; defaults to `/etc/nginx/sites-available` |
 | `NGINX_SITES_ENABLED_DIR` | No | Enabled-site symlink directory; defaults to `/etc/nginx/sites-enabled` |
 | `DOCKER_SOCKET` | No | Docker socket path; defaults to `/var/run/docker.sock` |

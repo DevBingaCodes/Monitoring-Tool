@@ -1,4 +1,3 @@
-
 name: Deploy Monitoring Tool
 
 on:
@@ -12,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-         # 1. Setup SSH
+      # 1. Setup SSH
       - name: Setup SSH
         uses: webfactory/ssh-agent@v0.9.0
         with:
@@ -24,8 +23,13 @@ jobs:
           GITHUB_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
           GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_CLIENT_SECRET }}
           GITHUB_CALLBACK_URL: ${{ secrets.OAUTH_CALLBACK_URL }}
-          GITHUB_ALLOWED_USERS:  ${{ secrets.OAUTH_ALLOWED_USERS }}
+          GITHUB_ALLOWED_USERS: ${{ secrets.OAUTH_ALLOWED_USERS }}
           AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
+          NGINX_USE_SUDO: ${{ secrets.NGINX_USE_SUDO }}
+          NGINX_BIN: ${{ secrets.NGINX_BIN }}
+          SYSTEMCTL_BIN: ${{ secrets.SYSTEMCTL_BIN }}
+          NGINX_SYSTEMD_UNIT: ${{ secrets.NGINX_SYSTEMD_UNIT }}
+          SUDO_BIN: ${{ secrets.SUDO_BIN }}
         run: |
           set -euo pipefail
 
@@ -35,7 +39,12 @@ jobs:
               "GITHUB_CLIENT_SECRET",
               "GITHUB_CALLBACK_URL",
               "GITHUB_ALLOWED_USERS",
-              "AUTH_SESSION_SECRET"
+              "AUTH_SESSION_SECRET",
+              "NGINX_USE_SUDO",
+              "NGINX_BIN",
+              "SYSTEMCTL_BIN",
+              "NGINX_SYSTEMD_UNIT",
+              "SUDO_BIN"
             ];
 
             for (const key of keys) {
@@ -58,7 +67,6 @@ jobs:
             -o StrictHostKeyChecking=no \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
             'umask 077; mkdir -p /home/binga/app-configs && base64 --decode > /home/binga/app-configs/Monitoring-Tool.env.tmp && mv /home/binga/app-configs/Monitoring-Tool.env.tmp /home/binga/app-configs/Monitoring-Tool.env && chmod 600 /home/binga/app-configs/Monitoring-Tool.env'
-
 
       - name: Deploy and Provision VPS
         run: |

@@ -9,6 +9,10 @@ const execFileAsync = promisify(execFile)
 // defaults. These values are only used for read-only monitoring operations.
 const nginxBinary = process.env.NGINX_BIN || "nginx"
 const systemctlBinary = process.env.SYSTEMCTL_BIN || "systemctl"
+const sudoBinary = process.env.SUDO_BIN || "sudo"
+// Production PM2 deployments can opt into narrowly-scoped sudo rules for
+// nginx -t and systemctl reload. File changes still run as the PM2 user.
+const useSudoForNginxCommands = process.env.NGINX_USE_SUDO === "true"
 const nginxSystemdUnit = process.env.NGINX_SYSTEMD_UNIT || "nginx.service"
 const sitesAvailableDir = process.env.NGINX_SITES_AVAILABLE_DIR || "/etc/nginx/sites-available"
 const sitesEnabledDir = process.env.NGINX_SITES_ENABLED_DIR || "/etc/nginx/sites-enabled"
@@ -48,6 +52,16 @@ const isPathInside = (parentPath, candidatePath) => {
 const getCommandOutput = async (command, args) => {
     const { stdout = "", stderr = "" } = await execFileAsync(command, args, commandOptions)
     return `${stdout}\n${stderr}`.trim()
+}
+
+// Run only fixed Nginx/systemd arguments through sudo when explicitly enabled.
+// `-n` guarantees a missing sudoers rule fails immediately instead of hanging
+// a PM2 request while waiting for an interactive password prompt.
+const runNginxCommand = (command, args, options = commandOptions) => {
+    if (useSudoForNginxCommands) {
+        return execFileAsync(sudoBinary, ["-n", command, ...args], options)
+    }
+    return execFileAsync(command, args, options)
 }
 
 // `nginx -v` writes its version to stderr on common Nginx builds, so collect
@@ -471,7 +485,7 @@ const createSiteLink = async (name, targetPath) => {
 
 const runNginxConfigTest = async () => {
     try {
-        const result = await execFileAsync(nginxBinary, ["-t"], {
+        const result = await runNginxCommand(nginxBinary, ["-t"], {
             ...commandOptions,
             timeout: 15000
         })
@@ -490,7 +504,7 @@ const runNginxConfigTest = async () => {
 
 const runNginxReload = async () => {
     try {
-        const result = await execFileAsync(
+        const result = await runNginxCommand(
             systemctlBinary,
             ["reload", nginxSystemdUnit],
             { ...commandOptions, timeout: 15000 }
@@ -703,7 +717,17 @@ const disableSite = name => runExclusively(async () => {
     let reloadAttempted = false
     let linkRemoved = false
     try {
-        await fs.rm(state.enabledPath)
+        try {
+            await fs.rm(state.enabledPath)
+        } catch (error) {
+            if (error.code === "EACCES" || error.code === "EPERM" || error.code === "EROFS") {
+                throw createManagementError(
+                    "The PM2 user cannot modify the Nginx enabled-sites directory.",
+                    403
+                )
+            }
+            throw error
+        }
         linkRemoved = true
         const validationOutput = await runNginxConfigTest()
         reloadAttempted = true
