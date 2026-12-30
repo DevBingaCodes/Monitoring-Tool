@@ -23,7 +23,10 @@ jobs:
           GITHUB_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
           GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_CLIENT_SECRET }}
           GITHUB_CALLBACK_URL: ${{ secrets.OAUTH_CALLBACK_URL }}
-          GITHUB_ALLOWED_USERS: ${{ secrets.OAUTH_ALLOWED_USERS }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_CALLBACK_URL: ${{ secrets.GOOGLE_CALLBACK_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
           NGINX_USE_SUDO: ${{ secrets.NGINX_USE_SUDO }}
           NGINX_BIN: ${{ secrets.NGINX_BIN }}
@@ -41,7 +44,10 @@ jobs:
               "GITHUB_CLIENT_ID",
               "GITHUB_CLIENT_SECRET",
               "GITHUB_CALLBACK_URL",
-              "GITHUB_ALLOWED_USERS",
+              "GOOGLE_CLIENT_ID",
+              "GOOGLE_CLIENT_SECRET",
+              "GOOGLE_CALLBACK_URL",
+              "DATABASE_URL",
               "AUTH_SESSION_SECRET",
               "NGINX_USE_SUDO",
               "NGINX_BIN",
@@ -54,7 +60,7 @@ jobs:
 
             for (const key of keys) {
               if (!process.env[key]) {
-                console.error(`Missing GitHub secret: ${key}`);
+                console.error(`Missing deployment secret or setting: ${key}`);
                 process.exit(1);
               }
             }

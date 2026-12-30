@@ -40,6 +40,14 @@ function Logs() {
     const [logsError, setLogsError] = useState("")
     const [openSelect, setOpenSelect] = useState(null)
 
+    useEffect(() => {
+        const closeOnOutsideClick = event => {
+            if (!event.target.closest("[data-log-select]")) setOpenSelect(null)
+        }
+        document.addEventListener("pointerdown", closeOnOutsideClick)
+        return () => document.removeEventListener("pointerdown", closeOnOutsideClick)
+    }, [])
+
     const selectedSource = sources.find(source => source.id === selectedSourceId)
     const selectedTarget = selectedSource?.targets.find(target => target.id === selectedTargetId)
 
@@ -164,26 +172,65 @@ function Logs() {
         URL.revokeObjectURL(url)
     }
 
-    const selectClass = "w-full rounded-sm border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 outline-none transition-colors focus:border-sky-600 focus:ring-1 focus:ring-sky-600 cursor-pointer"
+    const renderSelect = ({ name, value, options, onChange, disabled = false }) => {
+        const isOpen = openSelect === name
+        const selectedOption = options.find(option => String(option.value) === String(value)) || options[0]
+        const choose = option => {
+            onChange(option.value)
+            setOpenSelect(null)
+        }
+        const handleKeyDown = event => {
+            if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) event.preventDefault()
+            if (event.key === "Escape" || event.key === "Tab") return setOpenSelect(null)
+            if (event.key === "Enter" || event.key === " ") {
+                if (!isOpen) setOpenSelect(name)
+                else if (selectedOption) choose(selectedOption)
+                return
+            }
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                if (!isOpen) return setOpenSelect(name)
+                const index = options.findIndex(option => String(option.value) === String(value))
+                const nextIndex = (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length
+                if (options.length) choose(options[nextIndex])
+            }
+        }
 
-    const handleSelectFocus = selectName => {
-        setOpenSelect(selectName)
-    }
-
-    const handleSelectBlur = selectName => {
-        setOpenSelect(current => current === selectName ? null : current)
-    }
-
-    const toggleSelect = selectName => {
-        setOpenSelect(current => current === selectName ? null : selectName)
-    }
-
-    const renderSelectChevron = selectName => {
         return (
-            <ChevronDown
-                size={16}
-                className={"pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 transition-transform duration-200 ease-in-out " + (openSelect === selectName ? "rotate-180" : "rotate-0")}
-            />
+            <div className="relative" data-log-select>
+                <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={isOpen}
+                    aria-label={name + " filter"}
+                    disabled={disabled}
+                    onClick={() => setOpenSelect(current => current === name ? null : name)}
+                    onKeyDown={handleKeyDown}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm border border-gray-300 bg-white px-3 py-2 text-left text-sm text-gray-800 outline-none transition-colors hover:border-sky-500 focus:border-sky-600 focus:ring-1 focus:ring-sky-600 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
+                >
+                    <span className="truncate">{selectedOption?.label || "No options"}</span>
+                    <ChevronDown size={16} className={"shrink-0 text-gray-500 transition-transform duration-200 " + (isOpen ? "rotate-180" : "")} />
+                </button>
+                {isOpen && !disabled && (
+                    <div role="listbox" aria-label={name + " options"} className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-sm border border-gray-200 bg-white p-1 shadow-lg shadow-slate-900/10">
+                        {options.map(option => {
+                            const isSelected = String(option.value) === String(value)
+                            return (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={isSelected}
+                                    onClick={() => choose(option)}
+                                    className={"flex w-full cursor-pointer items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm transition-colors " + (isSelected ? "bg-sky-50 font-semibold text-sky-900" : "text-gray-700 hover:bg-slate-100 hover:text-gray-900")}
+                                >
+                                    <span className="truncate">{option.label}</span>
+                                    {isSelected && <span className="ml-2 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-700" />}
+                                </button>
+                            )
+                        })}
+                    </div>
+                )}
+            </div>
         )
     }
 
@@ -243,89 +290,48 @@ function Logs() {
 
                 <section className="border border-gray-300 bg-white p-4 sm:p-5">
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <label className="space-y-1.5">
+                        <div className="space-y-1.5">
                             <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">Source</span>
-                            <div className="relative">
-                                <select
-                                    value={selectedSourceId}
-                                    onFocus={() => handleSelectFocus("source")}
-                                    onBlur={() => handleSelectBlur("source")}
-                                    onMouseDown={() => toggleSelect("source")}
-                                    onChange={event => {
-                                        setSelectedSourceId(event.target.value)
-                                        setOpenSelect(null)
-                                    }}
-                                    className={selectClass + " appearance-none pr-9"}
-                                >
-                                    {sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
-                                </select>
-                                {renderSelectChevron("source")}
-                            </div>
-                        </label>
-                        <label className="space-y-1.5">
+                            {renderSelect({
+                                name: "source",
+                                value: selectedSourceId,
+                                options: sources.map(source => ({ value: source.id, label: source.name })),
+                                onChange: setSelectedSourceId
+                            })}
+                        </div>
+                        <div className="space-y-1.5">
                             <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">Target</span>
-                            <div className="relative">
-                                <select
-                                    value={selectedTargetId}
-                                    onFocus={() => handleSelectFocus("target")}
-                                    onBlur={() => handleSelectBlur("target")}
-                                    onMouseDown={() => toggleSelect("target")}
-                                    onChange={event => {
-                                        setSelectedTargetId(event.target.value)
-                                        setOpenSelect(null)
-                                    }}
-                                    disabled={!selectedSource?.targets.length}
-                                    className={selectClass + " appearance-none pr-9 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"}
-                                >
-                                    {selectedSource?.targets.length
-                                        ? selectedSource.targets.map(target => (
-                                            <option key={target.id} value={target.id}>
-                                                {(target.engine ? target.engine + " · " : "") + target.name}
-                                            </option>
-                                        ))
-                                        : <option value="">No targets found</option>}
-                                </select>
-                                {renderSelectChevron("target")}
-                            </div>
-                        </label>
-                        <label className="space-y-1.5">
+                            {renderSelect({
+                                name: "target",
+                                value: selectedTargetId,
+                                options: selectedSource?.targets.length
+                                    ? selectedSource.targets.map(target => ({
+                                        value: target.id,
+                                        label: (target.engine ? target.engine + " · " : "") + target.name
+                                    }))
+                                    : [{ value: "", label: "No targets found" }],
+                                onChange: setSelectedTargetId,
+                                disabled: !selectedSource?.targets.length
+                            })}
+                        </div>
+                        <div className="space-y-1.5">
                             <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">Stream</span>
-                            <div className="relative">
-                                <select
-                                    value={selectedStream}
-                                    onFocus={() => handleSelectFocus("stream")}
-                                    onBlur={() => handleSelectBlur("stream")}
-                                    onMouseDown={() => toggleSelect("stream")}
-                                    onChange={event => {
-                                        setSelectedStream(event.target.value)
-                                        setOpenSelect(null)
-                                    }}
-                                    className={selectClass + " appearance-none pr-9"}
-                                >
-                                    {(selectedSource?.streams || []).map(stream => <option key={stream} value={stream}>{stream}</option>)}
-                                </select>
-                                {renderSelectChevron("stream")}
-                            </div>
-                        </label>
-                        <label className="space-y-1.5">
+                            {renderSelect({
+                                name: "stream",
+                                value: selectedStream,
+                                options: (selectedSource?.streams || []).map(stream => ({ value: stream, label: stream })),
+                                onChange: setSelectedStream
+                            })}
+                        </div>
+                        <div className="space-y-1.5">
                             <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">Lines</span>
-                            <div className="relative">
-                                <select
-                                    value={limit}
-                                    onFocus={() => handleSelectFocus("limit")}
-                                    onBlur={() => handleSelectBlur("limit")}
-                                    onMouseDown={() => toggleSelect("limit")}
-                                    onChange={event => {
-                                        setLimit(Number(event.target.value))
-                                        setOpenSelect(null)
-                                    }}
-                                    className={selectClass + " appearance-none pr-9"}
-                                >
-                                    {[100, 200, 500, 1000].map(value => <option key={value} value={value}>Last {value}</option>)}
-                                </select>
-                                {renderSelectChevron("limit")}
-                            </div>
-                        </label>
+                            {renderSelect({
+                                name: "limit",
+                                value: limit,
+                                options: [100, 200, 500, 1000].map(value => ({ value, label: "Last " + value })),
+                                onChange: value => setLimit(Number(value))
+                            })}
+                        </div>
                     </div>
                 </section>
 

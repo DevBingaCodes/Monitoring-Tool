@@ -22,7 +22,7 @@ A self-hosted dashboard for checking and managing a Linux VPS. The project has a
 - Lists PM2 applications and their status, resource use, uptime, restart count, and logs; supports starting, stopping, restarting, and deleting PM2 applications.
 - Lists Docker containers, shows container details and logs, and supports start, stop, and restart actions.
 - Discovers PostgreSQL, MySQL, and MongoDB services running on the host or in Docker.
-- Signs users in with GitHub OAuth. API access is restricted to GitHub accounts in the configured allowlist.
+- Signs users in with GitHub or Google OAuth. API access is restricted to accounts in the matching configured allowlist.
 - Exposes API and host metrics in Prometheus format at `/metrics`.
 
 The Alerts and Logs frontend pages are currently placeholders. MariaDB and Redis discovery modules are also present but not implemented yet.
@@ -43,6 +43,7 @@ docs/              OAuth and Prometheus setup notes
 - Node.js and npm (the production VPS workflow currently selects Node `26.13.0`; the Docker images use Node 22).
 - A Linux host for full system monitoring. The PM2 and Docker views require access to the host PM2 daemon/data and Docker socket.
 - A GitHub OAuth App for sign-in.
+- A Google OAuth client for Google sign-in (optional if only GitHub will be used).
 
 ## Run locally
 
@@ -94,7 +95,7 @@ The frontend's `VITE_BACKEND_ENDPOINT` should be the API base including the vers
 http://127.0.0.1:3500/system-monitor/v1
 ```
 
-Open the Vite URL (normally `http://127.0.0.1:5173`) and choose **Continue with GitHub**. Use `127.0.0.1` consistently during local sign-in; mixing it with `localhost` changes the browser origin and can interfere with cookies.
+Open the Vite URL (normally `http://127.0.0.1:5173`) and choose an enabled provider. Use `127.0.0.1` consistently during local sign-in; mixing it with `localhost` changes the browser origin and can interfere with cookies. Google setup details are in [docs/google-oauth.md](docs/google-oauth.md).
 
 ## API
 
@@ -104,8 +105,13 @@ All application API routes are versioned under `/system-monitor/v1`. Auth routes
 | --- | --- | --- |
 | `GET` | `/system-monitor/v1/auth/github` | Start GitHub OAuth login |
 | `GET` | `/system-monitor/v1/auth/github/callback` | OAuth callback (register this with GitHub) |
+| `GET` | `/system-monitor/v1/auth/google` | Start Google OAuth login |
+| `GET` | `/system-monitor/v1/auth/google/callback` | OAuth callback (register this with Google) |
 | `GET` | `/system-monitor/v1/auth/me` | Get the current signed-in user |
 | `POST` | `/system-monitor/v1/auth/logout` | Clear the session cookie |
+| `GET` | `/system-monitor/v1/access/accounts` | List access accounts (admin only) |
+| `POST` | `/system-monitor/v1/access/accounts` | Add or reactivate an access account (admin only) |
+| `DELETE` | `/system-monitor/v1/access/accounts/:id` | Deactivate an access account (admin only) |
 | `GET` | `/system-monitor/v1/metrics/vps` | Current VPS metrics for the dashboard |
 | `GET` | `/system-monitor/v1/metrics/apps` | PM2 process list and metrics |
 | `GET` | `/system-monitor/v1/pm2/apps/:name/details` | PM2 application details and recent logs |
@@ -199,9 +205,11 @@ The API loads `.env` at startup. `.env.example` lists the local settings.
 | `GITHUB_CLIENT_ID` | Yes | GitHub OAuth App client ID |
 | `GITHUB_CLIENT_SECRET` | Yes | GitHub OAuth App client secret |
 | `GITHUB_CALLBACK_URL` | Yes | Exact callback URL registered with the OAuth App |
-| `GITHUB_ALLOWED_USERS` | Yes* | Comma-separated GitHub login allowlist |
-| `GITHUB_ALLOWED_IDS` | Yes* | Comma-separated numeric GitHub user ID allowlist |
+| `GOOGLE_CLIENT_ID` | No | Google OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | No | Google OAuth client secret |
+| `GOOGLE_CALLBACK_URL` | No | Exact Google OAuth callback URL |
 | `AUTH_SESSION_SECRET` | Yes | Random session signing secret, at least 32 bytes |
+| `DATABASE_URL` | Yes | Neon PostgreSQL connection string used for the access account registry |
 | `AUTH_FRONTEND_URL` | No | Frontend origin to redirect to after successful login; defaults to the local frontend in development and `https://monitor.skirill.org` in production |
 | `PORT` | No | API listen port; defaults to `3500` |
 | `PROMETHEUS_METRICS_TOKEN` | No | Bearer token required by `GET /metrics` when configured |
@@ -210,6 +218,12 @@ The API loads `.env` at startup. `.env.example` lists the local settings.
 | `NGINX_BIN` | No | Nginx executable; defaults to `nginx` in `PATH` |
 | `NGINX_SYSTEMD_UNIT` | No | Nginx systemd unit; defaults to `nginx.service` |
 | `NGINX_USE_SUDO` | No | Set to `true` to run only `nginx -t` and the configured systemd reload through non-interactive sudo; requires exact sudoers entries |
+
+The access registry is stored in PostgreSQL. Sign in with the administrator
+account you added to the existing tables, then add GitHub or other Google
+identities from the access management screen. OAuth provider credentials and
+`DATABASE_URL` must be configured in the API environment; approved users are
+stored in PostgreSQL rather than `.env`.
 | `SUDO_BIN` | No | Sudo executable used when `NGINX_USE_SUDO=true`; defaults to `sudo` in `PATH` |
 | `NGINX_SITES_AVAILABLE_DIR` | No | Available-site config directory; defaults to `/etc/nginx/sites-available` |
 | `NGINX_SITES_ENABLED_DIR` | No | Enabled-site symlink directory; defaults to `/etc/nginx/sites-enabled` |

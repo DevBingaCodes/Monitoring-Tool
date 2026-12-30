@@ -10,6 +10,7 @@ const logsROute = require("./routes/logs")
 const authRoute = require("./routes/auth")
 const nginxRoute = require("./routes/nginx")
 const firewallRoute = require("./routes/firewall")
+const accessMgtRoute = require("./routes/accessManagement")
 const { metricsHandler, httpMetricsMiddleware } = require("./services/prometheus")
 const { requireAuth } = require("./services/auth-session")
 
@@ -58,6 +59,7 @@ app.use("/system-monitor/v1/db", dbRoute)
 app.use("/system-monitor/v1/logs", logsROute)
 app.use("/system-monitor/v1/nginx", nginxRoute)
 app.use("/system-monitor/v1/firewall", firewallRoute)
+app.use("/system-monitor/v1/access", accessMgtRoute)
 
 // Start the server
 if (process.env.NODE_ENV !== "test") {

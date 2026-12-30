@@ -7,6 +7,7 @@ import {
     Logs,
     LogOut,
     Network,
+    UsersRound,
     BrickWallFire
 } from "lucide-react"
 
@@ -68,8 +69,15 @@ function Sidebar({ isOpen, setIsOpen }) {
             label: "Firewall",
             icon: BrickWallFire,
             path: "/firewall"
+        },
+        {
+            label: "Access",
+            icon: UsersRound,
+            path: "/access",
+            adminOnly: true
         }
     ]
+    const visibleNavItems = navItems.filter(item => !item.adminOnly || user?.role === "admin")
 
     return (
         <>
@@ -108,7 +116,7 @@ function Sidebar({ isOpen, setIsOpen }) {
 
                 {/* Nav */}
                 <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3">
-                    {navItems.map((item) => {
+                    {visibleNavItems.map((item) => {
                         const Icon = item.icon
 
                         return (

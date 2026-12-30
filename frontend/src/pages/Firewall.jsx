@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
     CheckCircle2,
+    ChevronDown,
     CircleAlert,
     Eye,
     LoaderCircle,
@@ -48,6 +49,15 @@ function Firewall() {
     const [previewing, setPreviewing] = useState(false)
     const [busyAction, setBusyAction] = useState("")
     const [confirmation, setConfirmation] = useState(null)
+    const [openSelect, setOpenSelect] = useState(null)
+
+    useEffect(() => {
+        const closeOnOutsideClick = event => {
+            if (!event.target.closest("[data-firewall-select]")) setOpenSelect(null)
+        }
+        document.addEventListener("pointerdown", closeOnOutsideClick)
+        return () => document.removeEventListener("pointerdown", closeOnOutsideClick)
+    }, [])
 
     // Status and rules are refreshed together so the dashboard does not show
     // a new firewall state beside an older rule list.
@@ -116,6 +126,69 @@ function Firewall() {
         const { name, value } = event.target
         setRuleForm(current => ({ ...current, [name]: value }))
         setNotice("")
+    }
+
+    const renderSelect = ({ name, value, options, onChange, disabled = false, required = false }) => {
+        const isOpen = openSelect === name
+        const selectedOption = options.find(option => String(option.value) === String(value)) || options[0]
+        const choose = option => {
+            onChange(option.value)
+            setOpenSelect(null)
+        }
+        const handleKeyDown = event => {
+            if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) event.preventDefault()
+            if (event.key === "Escape" || event.key === "Tab") return setOpenSelect(null)
+            if (event.key === "Enter" || event.key === " ") {
+                if (!isOpen) setOpenSelect(name)
+                else if (selectedOption) choose(selectedOption)
+                return
+            }
+            if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !isOpen) setOpenSelect(name)
+            else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                const index = options.findIndex(option => String(option.value) === String(value))
+                const nextIndex = (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length
+                if (options.length) choose(options[nextIndex])
+            }
+        }
+
+        return (
+            <div className="relative" data-firewall-select>
+                <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={isOpen}
+                    aria-label={name + " selection"}
+                    aria-required={required}
+                    disabled={disabled}
+                    onClick={() => setOpenSelect(current => current === name ? null : name)}
+                    onKeyDown={handleKeyDown}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xs border border-gray-300 bg-white px-3 py-2 text-left text-sm font-normal text-gray-900 outline-none transition-colors hover:border-sky-500 focus:border-sky-700 focus:ring-1 focus:ring-sky-600 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
+                >
+                    <span className="truncate">{selectedOption?.label || "Select an option"}</span>
+                    <ChevronDown size={16} className={"shrink-0 text-gray-500 transition-transform duration-200 " + (isOpen ? "rotate-180" : "rotate-0")} />
+                </button>
+                {isOpen && !disabled && (
+                    <div role="listbox" aria-label={name + " options"} className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-xs border border-gray-200 bg-white p-1 shadow-lg shadow-slate-900/10">
+                        {options.map(option => {
+                            const isSelected = String(option.value) === String(value)
+                            return (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={isSelected}
+                                    onClick={() => choose(option)}
+                                    className={"flex w-full cursor-pointer items-center justify-between rounded-xs px-2.5 py-2 text-left text-sm transition-colors " + (isSelected ? "bg-sky-50 font-semibold text-sky-900" : "text-gray-700 hover:bg-slate-100 hover:text-gray-900")}
+                                >
+                                    <span className="truncate">{option.label}</span>
+                                    {isSelected && <span className="ml-2 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-700" />}
+                                </button>
+                            )
+                        })}
+                    </div>
+                )}
+            </div>
+        )
     }
 
     const handlePreview = async event => {
@@ -324,37 +397,53 @@ function Firewall() {
 
                         <form onSubmit={handlePreview} className="space-y-5 p-5">
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <label className="space-y-1.5 text-sm font-medium text-gray-700">Action
-                                    <select name="action" value={ruleForm.action} onChange={updateRuleField} className="w-full rounded-xs border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-sky-700 cursor-pointer">
-                                        <option value="allow">Allow</option>
-                                        <option value="limit">Limit connections</option>
-                                    </select>
-                                </label>
-                                <label className="space-y-1.5 text-sm font-medium text-gray-700">Rule target
-                                    <select name="mode" value={ruleForm.mode} onChange={updateRuleField} className="w-full rounded-xs border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-sky-700 cursor-pointer">
-                                        <option value="port">Port and protocol</option>
-                                        <option value="profile">UFW application profile</option>
-                                    </select>
-                                </label>
+                                <div className="space-y-1.5 text-sm font-medium text-gray-700"><span className="block">Action</span>
+                                    {renderSelect({
+                                        name: "action",
+                                        value: ruleForm.action,
+                                        options: [{ value: "allow", label: "Allow" }, { value: "limit", label: "Limit connections" }],
+                                        onChange: value => updateRuleField({ target: { name: "action", value } })
+                                    })}
+                                </div>
+                                <div className="space-y-1.5 text-sm font-medium text-gray-700"><span className="block">Rule target</span>
+                                    {renderSelect({
+                                        name: "mode",
+                                        value: ruleForm.mode,
+                                        options: [{ value: "port", label: "Port and protocol" }, { value: "profile", label: "UFW application profile" }],
+                                        onChange: value => updateRuleField({ target: { name: "mode", value } })
+                                    })}
+                                </div>
 
                                 {ruleForm.mode === "port" ? <>
                                     <label className="space-y-1.5 text-sm font-medium text-gray-700">Port or range
                                         <input name="port" value={ruleForm.port} onChange={updateRuleField} required inputMode="numeric" placeholder="443 or 8000:8100" className="w-full rounded-xs border border-gray-300 px-3 py-2 text-sm font-normal text-gray-900 outline-none focus:border-sky-700" />
                                     </label>
-                                    <label className="space-y-1.5 text-sm font-medium text-gray-700">Protocol
-                                        <select name="protocol" value={ruleForm.protocol} onChange={updateRuleField} className="w-full rounded-xs border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-sky-700 cursor-pointer">
-                                            <option value="tcp">TCP</option>
-                                            <option value="udp">UDP</option>
-                                        </select>
-                                    </label>
-                                </> : <label className="space-y-1.5 text-sm font-medium text-gray-700 sm:col-span-2">Application profile
-                                    <select name="profile" value={ruleForm.profile} onChange={updateRuleField} required disabled={applicationsLoading || applications.length === 0} className="w-full rounded-xs border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-sky-700 disabled:bg-gray-50 cursor-pointer disabled:cursor-not-allowed">
-                                        <option value="">{applicationsLoading ? "Loading profiles..." : "Select a profile"}</option>
-                                        {applications.map(application => <option key={application.name} value={application.name}>{application.name}{application.ports?.length ? ` — ${application.ports.join(", ")}` : ""}</option>)}
-                                    </select>
+                                    <div className="space-y-1.5 text-sm font-medium text-gray-700"><span className="block">Protocol</span>
+                                        {renderSelect({
+                                            name: "protocol",
+                                            value: ruleForm.protocol,
+                                            options: [{ value: "tcp", label: "TCP" }, { value: "udp", label: "UDP" }],
+                                            onChange: value => updateRuleField({ target: { name: "protocol", value } })
+                                        })}
+                                    </div>
+                                </> : <div className="space-y-1.5 text-sm font-medium text-gray-700 sm:col-span-2"><span className="block">Application profile</span>
+                                    {renderSelect({
+                                        name: "profile",
+                                        value: ruleForm.profile,
+                                        options: [
+                                            { value: "", label: applicationsLoading ? "Loading profiles..." : "Select a profile" },
+                                            ...applications.map(application => ({
+                                                value: application.name,
+                                                label: application.name + (application.ports?.length ? ` — ${application.ports.join(", ")}` : "")
+                                            }))
+                                        ],
+                                        onChange: value => updateRuleField({ target: { name: "profile", value } }),
+                                        required: true,
+                                        disabled: applicationsLoading || applications.length === 0
+                                    })}
                                     {applicationsError && <span className="block text-xs font-normal text-red-700">{applicationsError}</span>}
                                     {!applicationsLoading && !applicationsError && applications.length === 0 && <span className="block text-xs font-normal text-gray-500">No UFW application profiles were found.</span>}
-                                </label>}
+                                </div>}
 
                                 <label className="space-y-1.5 text-sm font-medium text-gray-700 sm:col-span-2">Source IP or CIDR <span className="font-normal text-gray-500">(optional)</span>
                                     <input name="source" value={ruleForm.source} onChange={updateRuleField} placeholder="Leave blank for any source, or enter 203.0.113.0/24" className="w-full rounded-xs border border-gray-300 px-3 py-2 text-sm font-normal text-gray-900 outline-none focus:border-sky-700" />

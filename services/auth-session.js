@@ -1,4 +1,5 @@
 const crypto = require("crypto")
+const { getActiveAccountByProviderId } = require("./access-accounts")
 
 const SESSION_COOKIE = "monitor_session"
 const OAUTH_STATE_COOKIE = "gh_oauth_state"
@@ -28,16 +29,12 @@ const readCookie = (req, name) => {
 
 const getConfigurationError = () => {
     const secret = process.env.AUTH_SESSION_SECRET
-    const hasAllowedUser = Boolean(
-        process.env.GITHUB_ALLOWED_IDS?.trim() ||
-        process.env.GITHUB_ALLOWED_USERS?.trim()
-    )
 
     if (!secret || Buffer.byteLength(secret) < 32) {
         return "AUTH_SESSION_SECRET must be set to a random value of at least 32 bytes."
     }
-    if (!hasAllowedUser) {
-        return "Set GITHUB_ALLOWED_IDS or GITHUB_ALLOWED_USERS to restrict who can sign in."
+    if (!process.env.DATABASE_URL) {
+        return "DATABASE_URL must be configured for access management."
     }
     return null
 }
@@ -71,21 +68,13 @@ const clearOAuthStateCookie = res => {
     res.clearCookie(OAUTH_STATE_COOKIE, cookieOptions())
 }
 
-const isAllowedGithubUser = user => {
-    const allowedIds = (process.env.GITHUB_ALLOWED_IDS || "")
-        .split(",").map(value => value.trim()).filter(Boolean)
-    const allowedUsers = (process.env.GITHUB_ALLOWED_USERS || "")
-        .split(",").map(value => value.trim().toLowerCase()).filter(Boolean)
-
-    return allowedIds.includes(String(user.id)) ||
-        allowedUsers.includes(String(user.login).toLowerCase())
-}
-
 const createSession = user => {
     const now = Math.floor(Date.now() / 1000)
     const payload = Buffer.from(JSON.stringify({
         sub: String(user.id),
+        provider: user.provider || "github",
         login: user.login,
+        email: user.email || null,
         name: user.name || null,
         avatarUrl: user.avatar_url || null,
         iat: now,
@@ -120,7 +109,7 @@ const clearSessionCookie = res => {
     res.clearCookie(SESSION_COOKIE, cookieOptions())
 }
 
-const requireAuth = (req, res, next) => {
+const requireAuth = async (req, res, next) => {
     const configurationError = getConfigurationError()
     if (configurationError) {
         return res.status(503).json({ success: false, message: "Authentication is not configured." })
@@ -140,18 +129,33 @@ const requireAuth = (req, res, next) => {
     }
 
     const session = verifySession(readCookie(req, SESSION_COOKIE))
-    if (!session || !isAllowedGithubUser({ id: session.sub, login: session.login })) {
+    if (!session) {
         clearSessionCookie(res)
         return res.status(401).json({ success: false, message: "Authentication required." })
     }
 
-    req.user = {
-        id: session.sub,
-        login: session.login,
-        name: session.name,
-        avatarUrl: session.avatarUrl
+    try {
+        const account = await getActiveAccountByProviderId(session.provider || "github", session.sub)
+        if (!account) {
+            clearSessionCookie(res)
+            return res.status(401).json({ success: false, message: "Authentication required." })
+        }
+
+        req.user = {
+            id: session.sub,
+            provider: session.provider || "github",
+            login: session.login,
+            email: session.email || null,
+            name: session.name,
+            avatarUrl: session.avatarUrl,
+            role: account.role,
+            accessAccountId: String(account.id)
+        }
+        return next()
+    } catch (error) {
+        console.error("Could not verify the signed-in access account:", error.message)
+        return res.status(503).json({ success: false, message: "Access management is temporarily unavailable." })
     }
-    next()
 }
 
 module.exports = {
@@ -159,7 +163,6 @@ module.exports = {
     SESSION_COOKIE,
     readCookie,
     getConfigurationError,
-    isAllowedGithubUser,
     setOAuthStateCookie,
     verifyOAuthState,
     clearOAuthStateCookie,

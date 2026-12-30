@@ -12,6 +12,7 @@ import Login from "./pages/Login";
 import { AuthProvider } from "./auth/AuthContext";
 import RequireAuth from "./auth/RequireAuth";
 import Firewall from "./pages/Firewall";
+import AccessManagement from "./pages/AccessManagement";
 
 function App() {
   return (
@@ -31,6 +32,7 @@ function App() {
             <Route path="/nginx/manage/:name" element={<NginxSiteManage />} />
             <Route path="/logs" element={<Logs />} />
             <Route path="/firewall" element={<Firewall />} />
+            <Route path="/access" element={<AccessManagement />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
