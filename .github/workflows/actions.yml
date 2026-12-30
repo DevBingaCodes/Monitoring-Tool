@@ -30,6 +30,9 @@ jobs:
           SYSTEMCTL_BIN: ${{ secrets.SYSTEMCTL_BIN }}
           NGINX_SYSTEMD_UNIT: ${{ secrets.NGINX_SYSTEMD_UNIT }}
           SUDO_BIN: ${{ secrets.SUDO_BIN }}
+          UFW_HELPER_PATH: ${{ secrets.UFW_HELPER_PATH }}
+          UFW_USE_SUDO: ${{ secrets.UFW_USE_SUDO }}
+      
         run: |
           set -euo pipefail
 
@@ -44,7 +47,9 @@ jobs:
               "NGINX_BIN",
               "SYSTEMCTL_BIN",
               "NGINX_SYSTEMD_UNIT",
-              "SUDO_BIN"
+              "SUDO_BIN",
+              "UFW_HELPER_PATH",
+              "UFW_USE_SUDO",
             ];
 
             for (const key of keys) {

@@ -313,7 +313,7 @@ function Home() {
                     {/* Main Workspace Split */}
                     <div className="grid grid-cols-12 gap-6">
                         {/* Active Applications Table */}
-                        <div className="col-span-12 lg:col-span-8 bg-gray-100 border border-gray-300 rounded-xs overflow-hidden">
+                        <div className="col-span-12 lg:col-span-8 self-start bg-gray-100 border border-gray-300 rounded-xs overflow-hidden">
                             <div className="px-6 py-5 border-b border-gray-300 flex justify-between items-center bg-gray-100">
                                 <h2 className="font-semibold text-sm text-gray-700">Active Applications</h2>
                             </div>

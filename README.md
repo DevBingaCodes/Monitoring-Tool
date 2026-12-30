@@ -131,6 +131,12 @@ All application API routes are versioned under `/system-monitor/v1`. Auth routes
 | `DELETE` | `/system-monitor/v1/nginx/sites/:name/disable` | Disable a site while preserving its config |
 | `POST` | `/system-monitor/v1/nginx/validate` | Validate the currently installed Nginx config |
 | `POST` | `/system-monitor/v1/nginx/reload` | Validate and reload Nginx |
+| `GET` | `/system-monitor/v1/firewall/status` | UFW state, version, logging, default policies, and IPv6 setting |
+| `GET` | `/system-monitor/v1/firewall/rules` | Normalized current UFW rules |
+| `GET` | `/system-monitor/v1/firewall/applications` | Installed UFW profiles and their ports |
+| `POST` | `/system-monitor/v1/firewall/rules/preview` | Validate and dry-run one proposed inbound rule |
+| `POST` | `/system-monitor/v1/firewall/rules/apply` | Apply one allow or limit rule while UFW is active |
+| `DELETE` | `/system-monitor/v1/firewall/rules/:id/remove` | Remove a refreshed, identified rule (protects SSH allow rules) |
 
 The log API returns normalized entries with a source, target, stream, timestamp when available, and message. `source` can be `system`, `nginx`, `docker`, `pm2`, or `database`. `target` values come from `/logs/sources`; the default limit is 200 entries and the maximum is 1000. System journal and Docker-backed requests support `since` as an ISO timestamp.
 
@@ -149,6 +155,38 @@ PM2_USER ALL=(root) NOPASSWD: /usr/sbin/nginx -t, /usr/bin/systemctl reload ngin
 ```
 
 The backend invokes only those fixed commands through `sudo -n`; it does not grant the PM2 user general root access. Confirm the rule with `sudo -l -U PM2_USER`, then restart the PM2 app so it reads `NGINX_USE_SUDO=true`. Do not use `chmod 777` on Nginx directories.
+
+Firewall management uses the six `/firewall` endpoints above. Rules are submitted as structured JSON rather than shell strings. The first release only creates incoming `allow` and `limit` rules; it does not enable, disable, reset UFW, or change default policies. The helper also refuses to remove an allow/limit rule that appears to cover an effective SSH port. Review the proposed command with the preview endpoint before applying it.
+
+For a port rule, both preview and apply accept this body:
+
+```json
+{
+  "action": "allow",
+  "direction": "in",
+  "protocol": "tcp",
+  "port": "443",
+  "source": "203.0.113.0/24",
+  "comment": "HTTPS from office"
+}
+```
+
+`source` is optional and may be an IPv4/IPv6 address or CIDR range. `port` may be one port or an ordered range such as `8000:8100`. Alternatively, send a `profile` name returned by `/firewall/applications` instead of `port` and `protocol`; profile rules currently support `allow` only. The rule-list `id` is a short fingerprint for the current UFW listing, so clients should refresh the list before asking to remove a rule.
+
+The helper uses the system Python interpreter at `/usr/bin/python3` and expects UFW at `/usr/sbin/ufw`. Check both paths on the VPS before installing it. For production, install the self-contained helper outside the writable application directory and permit only that exact helper in sudoers. Replace `PM2_USER` with the account that runs the API:
+
+```sh
+sudo install -o root -g root -m 0755 scripts/monitoring-ufw-helper.py /usr/local/libexec/monitoring-ufw-helper
+sudo visudo -f /etc/sudoers.d/monitoring-tool-ufw
+```
+
+Add this one command rule to the sudoers file:
+
+```sudoers
+PM2_USER ALL=(root) NOPASSWD: /usr/local/libexec/monitoring-ufw-helper
+```
+
+Then set `UFW_HELPER_PATH=/usr/local/libexec/monitoring-ufw-helper` and `UFW_USE_SUDO=true` in the API environment, and restart PM2. Do not grant `sudo /usr/sbin/ufw *`; the helper is the allowlisted boundary and validates its input again while running as root. The helper currently expects UFW at `/usr/sbin/ufw`.
 
 `GET /metrics` is the separate Prometheus scrape endpoint. It is outside the versioned application API and is protected by `PROMETHEUS_METRICS_TOKEN` when that variable is set. See [docs/prometheus.md](docs/prometheus.md) for the scrape configuration and metric names.
 
@@ -175,6 +213,10 @@ The API loads `.env` at startup. `.env.example` lists the local settings.
 | `SUDO_BIN` | No | Sudo executable used when `NGINX_USE_SUDO=true`; defaults to `sudo` in `PATH` |
 | `NGINX_SITES_AVAILABLE_DIR` | No | Available-site config directory; defaults to `/etc/nginx/sites-available` |
 | `NGINX_SITES_ENABLED_DIR` | No | Enabled-site symlink directory; defaults to `/etc/nginx/sites-enabled` |
+| `UFW_HELPER_PATH` | No | Absolute path to the installed UFW helper; defaults to the repository helper for local development |
+| `UFW_USE_SUDO` | No | Set to `true` to invoke the root-owned helper non-interactively through sudo |
+| `UFW_PYTHON_BIN` | No | Python 3 executable for local helper execution; defaults to `/usr/bin/python3` |
+| `SUDO_BIN` | No | Sudo executable used when `UFW_USE_SUDO=true`; defaults to `/usr/bin/sudo` |
 | `DOCKER_SOCKET` | No | Docker socket path; defaults to `/var/run/docker.sock` |
 | `NGINX_ACCESS_LOG_PATH` | No | Nginx access log path; defaults to `/var/log/nginx/access.log` |
 | `NGINX_ERROR_LOG_PATH` | No | Nginx error log path; defaults to `/var/log/nginx/error.log` |

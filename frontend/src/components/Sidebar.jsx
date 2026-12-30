@@ -6,7 +6,8 @@ import {
     Home,
     Logs,
     LogOut,
-    Network
+    Network,
+    BrickWallFire
 } from "lucide-react"
 
 import { NavLink, useNavigate } from "react-router-dom"
@@ -62,6 +63,11 @@ function Sidebar({ isOpen, setIsOpen }) {
             label: "Logs",
             icon: Logs,
             path: "/logs"
+        },
+        {
+            label: "Firewall",
+            icon: BrickWallFire,
+            path: "/firewall"
         }
     ]
 
