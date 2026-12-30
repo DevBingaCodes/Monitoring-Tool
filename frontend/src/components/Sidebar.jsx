@@ -7,8 +7,8 @@ import {
     Logs,
     LogOut,
     Network,
-    UsersRound,
-    BrickWallFire
+    BrickWallFire,
+    UserRoundKey
 } from "lucide-react"
 
 import { NavLink, useNavigate } from "react-router-dom"
@@ -72,7 +72,7 @@ function Sidebar({ isOpen, setIsOpen }) {
         },
         {
             label: "Access",
-            icon: UsersRound,
+            icon: UserRoundKey,
             path: "/access",
             adminOnly: true
         }

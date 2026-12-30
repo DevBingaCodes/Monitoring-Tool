@@ -344,7 +344,9 @@ function Home() {
                                                     </div>
                                                 </td>
                                                 <td className="px-4 py-3">
-                                                    <span className={`text-sm ${app.status === "online" ? "bg-green-300 text-reen-800" : "bg-red-100 text-red-500"}`}>{app.status}</span>
+                                                    <span className={`text-sm font-medium capitalize ${app.status === "online" ? "text-green-700" : "text-red-600"}`}>
+                                                        {app.status}
+                                                    </span>
                                                 </td>
                                                 <td className="px-4 py-3 text-right font-medium text-sm">{app.cpuPercent}%</td>
                                                 <td className="px-4 py-3 text-right font-medium text-sm">{app.memoryMB} MB</td>
