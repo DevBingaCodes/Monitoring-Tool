@@ -13,10 +13,12 @@ import { AuthProvider } from "./auth/AuthContext";
 import RequireAuth from "./auth/RequireAuth";
 import Firewall from "./pages/Firewall";
 import AccessManagement from "./pages/AccessManagement";
+import { ThemeProvider } from "./components/ThemeContext";
 
 function App() {
   return (
     <Router>
+      <ThemeProvider>
       <AuthProvider>
         <Routes>
           <Route path="/auth/login" element={<Login />} />
@@ -37,6 +39,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
+      </ThemeProvider>
     </Router>
   )
 }

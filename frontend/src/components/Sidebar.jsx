@@ -8,7 +8,7 @@ import {
     LogOut,
     Network,
     BrickWallFire,
-    UserRoundKey
+    UserRoundKey,
 } from "lucide-react"
 
 import { NavLink, useNavigate } from "react-router-dom"
@@ -127,11 +127,8 @@ function Sidebar({ isOpen, setIsOpen }) {
                                 onClick={() => setIsOpen?.(false)}
                                 className={({ isActive }) =>
                                     `
-                                    flex items-center gap-3 px-3 py-2 rounded-lg transition-colors
-                                    ${isActive
-                                        ? "bg-sky-100 text-sky-900 font-semibold"
-                                        : "text-gray-800 hover:bg-sky-50 hover:text-sky-900"
-                                    }
+                                    sidebar-nav-link flex items-center gap-3 px-3 py-2 rounded-lg transition-colors
+                                    ${isActive ? "sidebar-nav-active font-semibold" : "sidebar-nav-inactive"}
                                 `
                                 }
                             >
